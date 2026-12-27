@@ -165,13 +165,14 @@ row.push(clamp(sum/count+(128-Number(thrInput.value))));
 cellValues.push(row);
 }
 if(ditherInput.checked){
+const indices=cellValues.map(row=>new Array(row.length));
 for(let y=0;y<cellValues.length;y++)for(let x=0;x<cols;x++){
 const old=cellValues[y][x],level=Math.round((255-old)*(ramp.length-1)/255),next=255-level*255/(ramp.length-1),err=old-next;
-cellValues[y][x]=level;
+indices[y][x]=level;
 if(x+1<cols)cellValues[y][x+1]=clamp(cellValues[y][x+1]+err*7/16);
 if(y+1<cellValues.length){if(x>0)cellValues[y+1][x-1]=clamp(cellValues[y+1][x-1]+err*3/16);cellValues[y+1][x]=clamp(cellValues[y+1][x]+err*5/16);if(x+1<cols)cellValues[y+1][x+1]=clamp(cellValues[y+1][x+1]+err/16);}
 }
-for(const row of cellValues)lines.push(row.map(v=>ramp[Math.max(0,Math.min(ramp.length-1,typeof v==="number"&&v<=ramp.length-1?Math.round(v):Math.round((255-v)*(ramp.length-1)/255)))]).join(""));
+for(const row of indices)lines.push(row.map(level=>ramp[level]).join(""));
 }else{
 for(const row of cellValues)lines.push(row.map(v=>ramp[Math.max(0,Math.min(ramp.length-1,Math.round((255-v)*(ramp.length-1)/255)))]).join(""));
 }
