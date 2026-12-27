@@ -25,23 +25,6 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-pref", "system");
   }
-  const textBtn = document.getElementById("textBtn");
-  if (textBtn) textBtn.addEventListener("click", () => {
-    const t = document.getElementById("textInput").value.trim();
-    if (!t) { showToast("先输入文字"); return; }
-    const lines = t.split(/\n/);
-    const fs = 120, pad = 40;
-    const meas = document.createElement("canvas").getContext("2d");
-    meas.font = "bold " + fs + "px sans-serif";
-    const w = Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width))) + pad * 2;
-    const c = document.createElement("canvas");
-    c.width = Math.max(w, 200); c.height = lines.length * Math.ceil(fs * 1.3) + pad * 2;
-    const x = c.getContext("2d");
-    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = "#000"; x.font = "bold " + fs + "px sans-serif"; x.textBaseline = "top";
-    lines.forEach((l, i) => x.fillText(l, pad, pad + i * Math.ceil(fs * 1.3)));
-    c.toBlob(loadBlob, "image/png");
-  });
 })();
 </script>
 <style>
@@ -2277,6 +2260,24 @@ const btn=document.getElementById("langBtn");
 function apply(){ walk(document.body); btn.textContent=lang==="en"?"中文":"EN"; document.documentElement.lang=lang==="en"?"en":"zh-CN"; try{localStorage.setItem("braille-lang",lang)}catch(e){} }
 btn.addEventListener("click",()=>{lang=lang==="en"?"zh":"en";apply();});
 try{ if(localStorage.getItem("braille-lang")==="en"){lang="en";apply();} }catch(e){}
+  const textBtn = document.getElementById("textBtn");
+  if (textBtn) textBtn.addEventListener("click", () => {
+    const t = document.getElementById("textInput").value.trim();
+    if (!t) { showToast("先输入文字"); return; }
+    const lines = t.split(/\n/);
+    const fs = 120, pad = 40;
+    const meas = document.createElement("canvas").getContext("2d");
+    meas.font = "bold " + fs + "px sans-serif";
+    const w = Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width))) + pad * 2;
+    const c = document.createElement("canvas");
+    c.width = Math.max(w, 200); c.height = lines.length * Math.ceil(fs * 1.3) + pad * 2;
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#000"; x.font = "bold " + fs + "px sans-serif"; x.textBaseline = "top";
+    lines.forEach((l, i) => x.fillText(l, pad, pad + i * Math.ceil(fs * 1.3)));
+    c.toBlob(loadBlob, "image/png");
+  });
+
 })();
 </script>
 </body>
