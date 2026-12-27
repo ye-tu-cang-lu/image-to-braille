@@ -1383,7 +1383,7 @@ html[data-theme="dark"] .mobile-bar {
         </div>
         <div class="slider-control">
           <button type="button" class="step-btn" data-step-target="width" data-step="-1" aria-label="减少宽度">−</button>
-          <input id="width" type="range" min="8" max="160" step="1" value="48">
+          <input id="width" type="range" min="3" max="160" step="1" value="48">
           <button type="button" class="step-btn" data-step-target="width" data-step="1" aria-label="增加宽度">+</button>
         </div>
       </div>
@@ -2245,27 +2245,48 @@ html[data-theme="dark"] .mobile-bar {
   if (textBtn) textBtn.addEventListener("click", () => {
     const t = document.getElementById("textInput").value.trim();
     if (!t) { showToast("先输入文字"); return; }
-    const lines = t.split(/\n/);
+    const lines = t.split("\n");
     const simple = /^[A-Za-z0-9 .,_\-+]+$/.test(t);
-    const fs = 120, pad = simple ? 8 : 40;
+    const fs = 160, pad = simple ? 4 : 40;
     const meas = document.createElement("canvas").getContext("2d");
     meas.font = "bold " + fs + "px sans-serif";
     const w = Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width))) + pad * 2;
-    const c = document.createElement("canvas");
     const squeeze = simple ? 0.42 : 1;
-    c.width = Math.max(Math.ceil(w * squeeze), 60); c.height = lines.length * Math.ceil(fs * 1.3) + pad * 2;
+    const c = document.createElement("canvas");
+    c.width = Math.max(Math.ceil(w * squeeze), 40);
+    c.height = lines.length * Math.ceil(fs * 1.15) + pad * 2;
     const x = c.getContext("2d");
     x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#000"; x.font = "bold " + fs + "px sans-serif"; x.textBaseline = "top";
     x.save(); x.scale(squeeze, 1);
-    lines.forEach((l, i) => x.fillText(l, pad / squeeze, pad + i * Math.ceil(fs * 1.3)));
+    lines.forEach((l, i) => x.fillText(l, pad / squeeze, pad + i * Math.ceil(fs * 1.15)));
     x.restore();
+    // crop to ink bounding box so no dots wasted on blank margins
+    const data = x.getImageData(0, 0, c.width, c.height).data;
+    let minX = c.width, minY = c.height, maxX = -1, maxY = -1;
+    for (let yy = 0; yy < c.height; yy++) for (let xx = 0; xx < c.width; xx++) {
+      if (data[(yy * c.width + xx) * 4] < 128) {
+        if (xx < minX) minX = xx; if (xx > maxX) maxX = xx;
+        if (yy < minY) minY = yy; if (yy > maxY) maxY = yy;
+      }
+    }
+    let outC = c;
+    if (maxX >= 0) {
+      const m = simple ? 2 : 10;
+      minX = Math.max(0, minX - m); minY = Math.max(0, minY - m);
+      maxX = Math.min(c.width - 1, maxX + m); maxY = Math.min(c.height - 1, maxY + m);
+      outC = document.createElement("canvas");
+      outC.width = maxX - minX + 1; outC.height = maxY - minY + 1;
+      outC.getContext("2d").drawImage(c, minX, minY, outC.width, outC.height, 0, 0, outC.width, outC.height);
+    }
     if (simple) {
+      const arr = document.getElementById("arrange").value;
+      const perChar = (arr === "dot" || arr === "1x2") ? 5 : 3;
       const wi = document.getElementById("width");
-      wi.value = Math.max(8, Math.min(40, Math.max(...lines.map(l => l.length)) * 3));
+      wi.value = Math.max(3, Math.min(60, Math.max(...lines.map(l => l.length)) * perChar));
       wi.dispatchEvent(new Event("input", { bubbles: true }));
     }
-    c.toBlob(loadBlob, "image/png");
+    outC.toBlob(loadBlob, "image/png");
   });
 
 })();
