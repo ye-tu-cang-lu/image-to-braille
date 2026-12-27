@@ -25,6 +25,23 @@
     document.documentElement.setAttribute("data-theme", "light");
     document.documentElement.setAttribute("data-theme-pref", "system");
   }
+  const textBtn = document.getElementById("textBtn");
+  if (textBtn) textBtn.addEventListener("click", () => {
+    const t = document.getElementById("textInput").value.trim();
+    if (!t) { showToast("先输入文字"); return; }
+    const lines = t.split(/\n/);
+    const fs = 120, pad = 40;
+    const meas = document.createElement("canvas").getContext("2d");
+    meas.font = "bold " + fs + "px sans-serif";
+    const w = Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width))) + pad * 2;
+    const c = document.createElement("canvas");
+    c.width = Math.max(w, 200); c.height = lines.length * Math.ceil(fs * 1.3) + pad * 2;
+    const x = c.getContext("2d");
+    x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+    x.fillStyle = "#000"; x.font = "bold " + fs + "px sans-serif"; x.textBaseline = "top";
+    lines.forEach((l, i) => x.fillText(l, pad, pad + i * Math.ceil(fs * 1.3)));
+    c.toBlob(loadBlob, "image/png");
+  });
 })();
 </script>
 <style>
@@ -1282,6 +1299,7 @@ html[data-theme="dark"] .mobile-bar {
 
     <div class="app-bar-actions">
       <span class="local-pill" title="所有图像处理均在浏览器内存中完成，不上传任何数据"><span class="local-dot" aria-hidden="true"></span>100% 本地</span>
+      <button id="langBtn" type="button" class="btn btn-tonal">EN</button>
       <button id="sample" type="button" class="btn btn-tonal" aria-label="试试示例图">示例图</button>
       <div class="theme-group" role="group" aria-label="外观主题">
         <button type="button" class="theme-btn" data-set-theme="light" aria-pressed="false" title="浅色主题">
@@ -1332,6 +1350,12 @@ html[data-theme="dark"] .mobile-bar {
           <button id="clearBtn" type="button" class="btn btn-ghost" hidden title="清除当前图片">清除</button>
         </div>
       </div>
+    </section>
+
+    <section data-panel="image">
+      <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
+      <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
+      <button id="textBtn" type="button" class="btn btn-tonal" style="margin-top:8px;width:100%">生成文字字符画</button>
     </section>
 
     <button id="paramsToggle" type="button" class="params-toggle" aria-expanded="true" aria-controls="paramsBody">
@@ -2234,6 +2258,25 @@ html[data-theme="dark"] .mobile-bar {
     syncLabels();
     updateModeUI();
   }
+})();
+</script>
+<script>
+(function(){
+const DICT={"示例图":"Sample","浅色":"Light","深色":"Dark","自动":"Auto","100% 本地":"100% Local","宽度":"Width","阈值":"Threshold","对比度":"Contrast","字号":"Font size","模式":"Mode","选项":"Options","图片":"Image","原图输入":"Image input","支持拖放 / 粘贴":"Drag & drop / paste","选择图片":"Choose image","清除":"Clear","文字输入":"Text input","把文字转成字符画":"Turn text into character art","生成文字字符画":"Generate from text","参数设置":"Settings","转换模式":"Mode","盲文":"Braille","阴影":"Shade","点阵排列":"Dot arrangement","仅盲文模式":"Braille only","字符画结果":"Result","等待图片":"Waiting for image","适应屏幕":"Fit screen","下载 TXT":"Download TXT","导出 PNG":"Export PNG","复制字符画":"Copy art","尚未选择图片。":"No image selected yet.","作者：":"Author: ","恢复默认参数":"Reset defaults","二值阈值":"Threshold","抖动增强细节":"Dither","反相":"Invert"};
+let lang="zh";
+const orig=new Map();
+function walk(node){
+  if(node.nodeType===3){
+    const t=node.textContent.trim();
+    if(DICT[t]){ if(!orig.has(node))orig.set(node,node.textContent); node.textContent=lang==="en"?node.textContent.replace(t,DICT[t]):orig.get(node); }
+  } else if(node.nodeType===1 && node.tagName!=="SCRIPT" && node.tagName!=="STYLE"){
+    node.childNodes.forEach(walk);
+  }
+}
+const btn=document.getElementById("langBtn");
+function apply(){ walk(document.body); btn.textContent=lang==="en"?"中文":"EN"; document.documentElement.lang=lang==="en"?"en":"zh-CN"; try{localStorage.setItem("braille-lang",lang)}catch(e){} }
+btn.addEventListener("click",()=>{lang=lang==="en"?"zh":"en";apply();});
+try{ if(localStorage.getItem("braille-lang")==="en"){lang="en";apply();} }catch(e){}
 })();
 </script>
 </body>
