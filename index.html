@@ -1338,6 +1338,14 @@ html[data-theme="dark"] .mobile-bar {
     <section data-panel="image">
       <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
       <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
+      <select id="fontSel" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit">
+        <option value="sans-serif">黑體（默認）</option>
+        <option value="'Songti SC','SimSun',serif">宋體</option>
+        <option value="'Kaiti SC','KaiTi',serif">楷體</option>
+        <option value="'Fangsong','FangSong',serif">仿宋</option>
+        <option value="'Yuanti SC','YouYuan',sans-serif">圓體</option>
+        <option value="monospace">等寬</option>
+      </select>
       <select id="orient" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit"><option value="h">橫排</option><option value="v">豎排（右到左）</option></select>
       <select id="matrixSize" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit"><option value="3x5">3×5 最小矩陣</option><option value="5x7">5×7 清晰矩陣</option><option value="han8">漢字 8×8 極限</option><option value="han12">漢字 12×12 最小實用</option><option value="han16">漢字 16×16 清晰</option></select>
       <button id="textBtn" type="button" class="btn btn-tonal" style="margin-top:8px;width:100%">生成文字字符画</button>
@@ -2278,7 +2286,7 @@ html[data-theme="dark"] .mobile-bar {
       const x = c.getContext("2d");
       x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
       x.fillStyle = "#000";
-      x.font = size * scale + "px sans-serif";
+      x.font = size * scale + "px " + document.getElementById("fontSel").value;
       x.textBaseline = "top"; x.textAlign = "center";
       rows.forEach((l, li) => {
         [...l].forEach((ch, ci) => {
@@ -2324,7 +2332,7 @@ html[data-theme="dark"] .mobile-bar {
     }
     const fs = 160, pad = simple ? 4 : 40;
     const meas = document.createElement("canvas").getContext("2d");
-    meas.font = "bold " + fs + "px sans-serif";
+    meas.font = "bold " + fs + "px " + document.getElementById("fontSel").value;
     const w = Math.ceil(Math.max(...lines.map(l => meas.measureText(l).width))) + pad * 2;
     const squeeze = simple ? 0.42 : 1;
     const c = document.createElement("canvas");
@@ -2332,7 +2340,7 @@ html[data-theme="dark"] .mobile-bar {
     c.height = lines.length * Math.ceil(fs * 1.15) + pad * 2;
     const x = c.getContext("2d");
     x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
-    x.fillStyle = "#000"; x.font = "bold " + fs + "px sans-serif"; x.textBaseline = "top";
+    x.fillStyle = "#000"; x.font = "bold " + fs + "px " + document.getElementById("fontSel").value; x.textBaseline = "top";
     x.save(); x.scale(squeeze, 1);
     lines.forEach((l, i) => x.fillText(l, pad / squeeze, pad + i * Math.ceil(fs * 1.15)));
     x.restore();
