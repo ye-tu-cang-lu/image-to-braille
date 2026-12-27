@@ -1381,6 +1381,12 @@ html[data-theme="dark"] .mobile-bar {
         <option value="dot">逐点 ●○ 点阵</option>
         <option value="octant">2×4 八分方块（Unicode 16，部分字体显示方框）</option>
       </select>
+      <label for="emptyDot" style="margin-top:8px">逐點空位 <span class="field-hint">空白不佔信息</span></label>
+      <select id="emptyDot">
+        <option value=" ">空白（推薦）</option>
+        <option value="○">○ 空心圓</option>
+        <option value="·">· 小點</option>
+      </select>
     </div>
 
     <hr class="divider">
@@ -1891,7 +1897,7 @@ html[data-theme="dark"] .mobile-bar {
             }
             line += OCTANTS[m];
           } else if (arrange === "dot") {
-            line += black[cy * pxW + cx] ? "●" : "○";
+            line += black[cy * pxW + cx] ? "●" : document.getElementById("emptyDot").value;
           } else if (arrange === "1x2") {
             const t = black[cy * pxW + cx], b = black[(cy + 1) * pxW + cx];
             line += t && b ? "█" : t ? "▀" : b ? "▄" : " ";
@@ -2027,7 +2033,7 @@ html[data-theme="dark"] .mobile-bar {
     if (f) loadBlob(f);
   });
   clearBtn.addEventListener("click", clearImage);
-  [widthInput, thrInput, contrastInput, ditherInput, invertInput, arrangeInput].forEach(el => {
+  [widthInput, thrInput, contrastInput, ditherInput, invertInput, arrangeInput, document.getElementById("emptyDot")].forEach(el => {
     el.addEventListener("input", scheduleConvert);
     el.addEventListener("change", scheduleConvert);
   });
