@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>图片转盲文</title>
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    background: #f6f5f2;
+    color: #1c1c1c;
+  }
+  main { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 8px; }
+  p.lead { margin: 0 0 20px; color: #555; line-height: 1.5; }
+  .panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    align-items: end;
+    margin-bottom: 16px;
+  }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+  input[type="range"] { width: 160px; }
+  input[type="file"] { max-width: 100%; }
+  button {
+    border: 1px solid #ccc;
+    background: #fff;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { font-size: 0.85rem; color: #666; margin-bottom: 6px; }
+  canvas, pre {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+  }
+  canvas { max-width: 220px; height: auto; display: block; }
+  pre {
+    margin: 12px 0 0;
+    padding: 12px;
+    overflow: auto;
+    line-height: 1;
+    font-family: "DejaVu Sans", "Segoe UI Symbol", "Noto Sans Symbols", monospace;
+    font-size: 12px;
+    white-space: pre;
+    letter-spacing: 0;
+  }
+  .status { min-height: 1.4em; margin: 8px 0 0; font-size: 0.9rem; color: #444; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #161616; color: #eee; }
+    p.lead, figcaption, .status { color: #bbb; }
+    button, canvas, pre { background: #222; color: #eee; border-color: #444; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>图片转盲文</h1>
+  <p class="lead">选择一张本地图片，页面会在浏览器里把它转成盲文字符。图片不会上传，断网也能用。</p>
+  <div class="panel">
+    <label>图片
+      <input id="file" type="file" accept="image/*">
+    </label>
+    <label>宽度（字符数） <span id="widthVal">40</span>
+      <input id="width" type="range" min="8" max="120" value="40">
+    </label>
+    <label>阈值 <span id="thrVal">128</span>
+      <input id="thr" type="range" min="0" max="255" value="128">
+    </label>
+    <label>对比度 <span id="conVal">1.0</span>
+      <input id="contrast" type="range" min="0.4" max="2.5" step="0.1" value="1">
+    </label>
+    <label><span>抖动</span>
+      <input id="dither" type="checkbox" checked>
+    </label>
+    <label><span>反相</span>
+      <input id="invert" type="checkbox">
+    </label>
+    <button id="copy" type="button" disabled>复制文字</button>
+    <button id="save" type="button" disabled>下载文字</button>
+  </div>
+  <div class="row">
+    <figure>
+      <figcaption>原图</figcaption>
+      <canvas id="preview" width="2" height="4"></canvas>
+    </figure>
+  </div>
+  <pre id="out" aria-label="盲文结果"></pre>
+  <p class="status" id="status">还没有选择图片。</p>
+</main>
+<script>
+(function () {
+  var fileInput = document.getElementById("file");
+  var widthInput = document.getElementById("width");
+  var thrInput = document.getElementById("thr");
+  var contrastInput = document.getElementById("contrast");
+  var ditherInput = document.getElementById("dither");
+  var invertInput = document.getElementById("invert");
+  var copyBtn = document.getElementById("copy");
+  var saveBtn = document.getElementById("save");
+  var preview = document.getElementById("preview");
+  var out = document.getElementById("out");
+  var status = document.getElementById("status");
+  var image = null;
+
+  // Dot bits inside one braille cell, left column then right column:
+  // 1 4
+  // 2 5
+  // 3 6
+  // 7 8
+  var DOTS = [
+    [0, 0, 0x01], [0, 1, 0x02], [0, 2, 0x04], [0, 3, 0x40],
+    [1, 0, 0x08], [1, 1, 0x10], [1, 2, 0x20], [1, 3, 0x80]
+  ];
+
+  function syncLabels() {
+    document.getElementById("widthVal").textContent = widthInput.value;
+    document.getElementById("thrVal").textContent = thrInput.value;
+    document.getElementById("conVal").textContent = Number(contrastInput.value).toFixed(1);
+  }
+
+  function luminance(data, i) {
+    var a = data[i + 3] / 255;
+    var r = data[i] * a + 255 * (1 - a);
+    var g = data[i + 1] * a + 255 * (1 - a);
+    var b = data[i + 2] * a + 255 * (1 - a);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function convert() {
+    if (!image) return;
+    var cols = Number(widthInput.value);
+    var pxW = cols * 2;
+    var aspect = image.naturalHeight / image.naturalWidth;
+    var pxH = Math.max(4, Math.round(pxW * aspect));
+    pxH = Math.ceil(pxH / 4) * 4;
+
+    var canvas = document.createElement("canvas");
+    canvas.width = pxW;
+    canvas.height = pxH;
+    var ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, pxW, pxH);
+    ctx.drawImage(image, 0, 0, pxW, pxH);
+    var pixels = ctx.getImageData(0, 0, pxW, pxH).data;
+
+    var contrast = Number(contrastInput.value);
+    var invert = invertInput.checked;
+    var gray = new Float32Array(pxW * pxH);
+    for (var y = 0; y < pxH; y++) {
+      for (var x = 0; x < pxW; x++) {
+        var v = luminance(pixels, (y * pxW + x) * 4);
+        v = (v - 128) * contrast + 128;
+        if (invert) v = 255 - v;
+        gray[y * pxW + x] = Math.max(0, Math.min(255, v));
+      }
+    }
+
+    var threshold = Number(thrInput.value);
+    var black = new Uint8Array(pxW * pxH);
+    if (ditherInput.checked) {
+      var work = Float32Array.from(gray);
+      for (var yy = 0; yy < pxH; yy++) {
+        for (var xx = 0; xx < pxW; xx++) {
+          var idx = yy * pxW + xx;
+          var old = work[idx];
+          var next = old < threshold ? 0 : 255;
+          black[idx] = next === 0 ? 1 : 0;
+          var err = old - next;
+          if (xx + 1 < pxW) work[idx + 1] += err * 7 / 16;
+          if (yy + 1 < pxH) {
+            if (xx > 0) work[idx + pxW - 1] += err * 3 / 16;
+            work[idx + pxW] += err * 5 / 16;
+            if (xx + 1 < pxW) work[idx + pxW + 1] += err * 1 / 16;
+          }
+        }
+      }
+    } else {
+      for (var i = 0; i < gray.length; i++) black[i] = gray[i] < threshold ? 1 : 0;
+    }
+
+    var lines = [];
+    for (var cy = 0; cy < pxH; cy += 4) {
+      var line = "";
+      for (var cx = 0; cx < pxW; cx += 2) {
+        var mask = 0;
+        for (var d = 0; d < DOTS.length; d++) {
+          var dx = DOTS[d][0], dy = DOTS[d][1], bit = DOTS[d][2];
+          if (black[(cy + dy) * pxW + (cx + dx)]) mask |= bit;
+        }
+        line += String.fromCharCode(0x2800 + mask);
+      }
+      lines.push(line);
+    }
+    out.textContent = lines.join("\n");
+    copyBtn.disabled = false;
+    saveBtn.disabled = false;
+
+    preview.width = pxW;
+    preview.height = pxH;
+    var pctx = preview.getContext("2d");
+    var imgData = pctx.createImageData(pxW, pxH);
+    for (var p = 0; p < black.length; p++) {
+      var c = black[p] ? 20 : 255;
+      imgData.data[p * 4] = c;
+      imgData.data[p * 4 + 1] = c;
+      imgData.data[p * 4 + 2] = c;
+      imgData.data[p * 4 + 3] = 255;
+    }
+    pctx.putImageData(imgData, 0, 0);
+    status.textContent = "已转换：" + cols + " 个字符宽，" + lines.length + " 行。";
+  }
+
+  fileInput.addEventListener("change", function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      image = img;
+      URL.revokeObjectURL(url);
+      convert();
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      status.textContent = "这张图片打不开，请换一张。";
+    };
+    img.src = url;
+  });
+
+  [widthInput, thrInput, contrastInput, ditherInput, invertInput].forEach(function (el) {
+    el.addEventListener("input", function () {
+      syncLabels();
+      convert();
+    });
+  });
+
+  copyBtn.addEventListener("click", function () {
+    var text = out.textContent;
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        status.textContent = "已复制。";
+      }).catch(function () {
+        fallbackCopy(text);
+      });
+    } else {
+      fallbackCopy(text);
+    }
+  });
+
+  function fallbackCopy(text) {
+    var area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand("copy");
+      status.textContent = "已复制。";
+    } catch (e) {
+      status.textContent = "复制失败，请手动选中文字复制。";
+    }
+    document.body.removeChild(area);
+  }
+
+  saveBtn.addEventListener("click", function () {
+    var blob = new Blob([out.textContent], { type: "text/plain;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "braille.txt";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  syncLabels();
+})();
+</script>
+</body>
+</html>
