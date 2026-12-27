@@ -1510,6 +1510,7 @@ html[data-theme="dark"] .mobile-bar {
       <p class="status" id="status" role="status" aria-live="polite">尚未选择图片。</p>
       <p class="foot-note" id="modeHint">盲文 2×4：每字符编码 2×4 像素 · 全程本地内存处理</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button id="sharePage" type="button" class="btn btn-primary">分享此網頁</button>
         <button id="shareX" type="button" class="btn btn-outlined">分享到 X</button>
         <button id="shareFb" type="button" class="btn btn-outlined">Facebook</button>
         <button id="shareDouyin" type="button" class="btn btn-outlined">抖音（複製）</button>
@@ -2275,6 +2276,15 @@ html[data-theme="dark"] .mobile-bar {
     el.addEventListener("input", () => document.getElementById(id + "Val").textContent = el.value);
   });
 
+
+  document.getElementById("sharePage").addEventListener("click", async () => {
+    const data = { title: "圖片字符藝術工作台", text: "圖片/文字轉盲文點陣字符畫，本地處理", url: "https://ye-tu-cang-lu.github.io/image-to-braille/" };
+    if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
+    else {
+      try { await navigator.clipboard.writeText(data.url); showToast("網頁鏈接已複製"); }
+      catch (e) { showToast(data.url); }
+    }
+  });
   function shareText() {
     const art = document.getElementById("out").textContent.trim();
     return art + "\n\n圖片字符藝術工作台 https://ye-tu-cang-lu.github.io/image-to-braille/";
