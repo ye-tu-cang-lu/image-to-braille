@@ -1338,6 +1338,12 @@ html[data-theme="dark"] .mobile-bar {
     <section data-panel="image">
       <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
       <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
+      <label style="display:block;margin-top:8px">字間距 <span id="letterGapVal">0</span> 點
+        <input id="letterGap" type="range" min="-4" max="8" step="1" value="0" style="width:100%">
+      </label>
+      <label style="display:block;margin-top:4px">行距 <span id="lineGapVal">0</span> 點
+        <input id="lineGap" type="range" min="-4" max="8" step="1" value="0" style="width:100%">
+      </label>
       <select id="fontSel" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit">
         <option value="sans-serif">黑體（默認）</option>
         <option value="'Songti SC','SimSun',serif">宋體</option>
@@ -2257,6 +2263,10 @@ html[data-theme="dark"] .mobile-bar {
     syncLabels();
     updateModeUI();
   }
+  ["letterGap", "lineGap"].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener("input", () => document.getElementById(id + "Val").textContent = el.value);
+  });
   const textBtn = document.getElementById("textBtn");
   if (textBtn) textBtn.addEventListener("click", () => {
     const t = document.getElementById("textInput").value.trim();
@@ -2285,8 +2295,10 @@ html[data-theme="dark"] .mobile-bar {
       const size = Number(matrixSel.slice(3));
       const scale = 16;
       const rows = lines;
-      const pxW = Math.max(...rows.map(l => [...l].length)) * size;
-      const pxH = rows.length * size;
+      const lg = Number(document.getElementById("letterGap").value);
+      const rg = Number(document.getElementById("lineGap").value);
+      const pxW = Math.max(...rows.map(l => [...l].length)) * (size + lg) - lg;
+      const pxH = rows.length * (size + rg) - rg;
       const c = document.createElement("canvas");
       c.width = pxW * scale; c.height = pxH * scale;
       const x = c.getContext("2d");
@@ -2296,7 +2308,7 @@ html[data-theme="dark"] .mobile-bar {
       x.textBaseline = "top"; x.textAlign = "center";
       rows.forEach((l, li) => {
         [...l].forEach((ch, ci) => {
-          x.fillText(ch, (ci * size + size / 2) * scale, li * size * scale - size * scale * 0.06);
+          x.fillText(ch, (ci * (size + lg) + size / 2) * scale, li * (size + rg) * scale - size * scale * 0.06);
         });
       });
       const arr = document.getElementById("arrange").value;
@@ -2314,8 +2326,10 @@ html[data-theme="dark"] .mobile-bar {
       const gw = use5 ? 5 : 3, gh = use5 ? 7 : 5;
       const scale = 20;
       const rows = lines.map(l => l.toUpperCase());
-      const pxW = Math.max(...rows.map(l => l.length)) * (gw + 1) - 1;
-      const pxH = rows.length * (gh + 1) - 1;
+      const lg = 1 + Number(document.getElementById("letterGap").value);
+      const rg = 1 + Number(document.getElementById("lineGap").value);
+      const pxW = Math.max(...rows.map(l => l.length)) * (gw + lg) - lg;
+      const pxH = rows.length * (gh + rg) - rg;
       const c = document.createElement("canvas");
       c.width = pxW * scale; c.height = pxH * scale;
       const x = c.getContext("2d");
@@ -2325,7 +2339,7 @@ html[data-theme="dark"] .mobile-bar {
         [...l].forEach((ch, ci) => {
           const g = FONT[ch] || FONT["?"];
           g.forEach((row, ry) => [...row].forEach((bit, rx) => {
-            if (bit === "1") x.fillRect((ci * (gw + 1) + rx) * scale, (li * (gh + 1) + ry) * scale, scale, scale);
+            if (bit === "1") x.fillRect((ci * (gw + lg) + rx) * scale, (li * (gh + rg) + ry) * scale, scale, scale);
           }));
         });
       });
