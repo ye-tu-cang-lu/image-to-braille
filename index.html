@@ -1509,10 +1509,17 @@ html[data-theme="dark"] .mobile-bar {
     <div class="stage-footer">
       <p class="status" id="status" role="status" aria-live="polite">尚未选择图片。</p>
       <p class="foot-note" id="modeHint">盲文 2×4：每字符编码 2×4 像素 · 全程本地内存处理</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button id="shareX" type="button" class="btn btn-outlined">分享到 X</button>
+        <button id="shareFb" type="button" class="btn btn-outlined">Facebook</button>
+        <button id="shareDouyin" type="button" class="btn btn-outlined">抖音（複製）</button>
+        <button id="shareTg" type="button" class="btn btn-outlined">Telegram</button>
+        <button id="shareWa" type="button" class="btn btn-outlined">WhatsApp</button>
+      </div>
     </div>
   </section>
 </main>
-<p style="text-align:center;padding:12px 16px 20px;font-size:13px;opacity:.75">作者：<a href="https://profile.google/@tiktok_vipusers" target="_blank" rel="noopener">@tiktok_vipusers</a></p>
+<p style="text-align:center;padding:12px 16px 20px;font-size:13px;opacity:.75">作者：<a href="https://x.com/Nokia_users" target="_blank" rel="noopener">@Nokia_users</a></p>
 
 
 
@@ -2266,6 +2273,23 @@ html[data-theme="dark"] .mobile-bar {
   ["letterGap", "lineGap"].forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener("input", () => document.getElementById(id + "Val").textContent = el.value);
+  });
+
+  function shareText() {
+    const art = document.getElementById("out").textContent.trim();
+    return art + "\n\n圖片字符藝術工作台 https://ye-tu-cang-lu.github.io/image-to-braille/";
+  }
+  document.getElementById("shareX").addEventListener("click", () =>
+    window.open("https://twitter.com/intent/tweet?text=" + encodeURIComponent(shareText()), "_blank"));
+  document.getElementById("shareFb").addEventListener("click", () =>
+    window.open("https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent("https://ye-tu-cang-lu.github.io/image-to-braille/") + "&quote=" + encodeURIComponent(shareText()), "_blank"));
+  document.getElementById("shareTg").addEventListener("click", () =>
+    window.open("https://t.me/share/url?url=" + encodeURIComponent("https://ye-tu-cang-lu.github.io/image-to-braille/") + "&text=" + encodeURIComponent(shareText()), "_blank"));
+  document.getElementById("shareWa").addEventListener("click", () =>
+    window.open("https://wa.me/?text=" + encodeURIComponent(shareText()), "_blank"));
+  document.getElementById("shareDouyin").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(shareText()); showToast("已複製，貼到抖音即可"); }
+    catch (e) { showToast("複製失敗，請用複製字符畫"); }
   });
   const textBtn = document.getElementById("textBtn");
   if (textBtn) textBtn.addEventListener("click", () => {
