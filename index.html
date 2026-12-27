@@ -2250,7 +2250,16 @@ html[data-theme="dark"] .mobile-bar {
     const simple = /^[A-Za-z0-9 .,_\-+]+$/.test(t);
 
 
-    const matrixSel = document.getElementById("matrixSize").value;
+    const matrixEl = document.getElementById("matrixSize");
+    let matrixSel = matrixEl.value;
+    const hasCJK = /[\u3400-\u9fff]/.test(t);
+    if (hasCJK && !matrixSel.startsWith("han")) {
+      matrixSel = "han12"; matrixEl.value = matrixSel;
+      showToast("中文已自動切到漢字 12×12");
+    } else if (!hasCJK && simple && matrixSel.startsWith("han")) {
+      matrixSel = "3x5"; matrixEl.value = matrixSel;
+      showToast("字母數字已自動切到 3×5");
+    }
     if (matrixSel.startsWith("han")) {
       const size = Number(matrixSel.slice(3));
       const scale = 16;
