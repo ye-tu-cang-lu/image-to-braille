@@ -66,6 +66,7 @@ footer{margin-top:12px;color:#99999f;font-size:10px;line-height:1.6;text-align:c
 <div class="controls">
 <label>选择图片<input id="file" type="file" accept="image/*"></label>
 <label>转换模式<select id="mode"><option value="braille">盲文 Braille</option><option value="ascii">ASCII 字符</option><option value="unicode">Unicode 阴影</option></select></label>
+<label>点阵排列<select id="arrange"><option value="2x4">2×4 盲文点阵</option><option value="2x3">2×3 六点盲文</option><option value="2x2">2×2 象限点阵</option><option value="1x2">1×2 上下点阵</option><option value="dot">逐点 ●○ 点阵</option></select></label>
 <label>宽度（字符数）<span class="value" id="widthVal">40</span><input id="width" type="range" min="8" max="160" value="40"></label>
 <label>阈值 <span class="value" id="thrVal">128</span><input id="thr" type="range" min="0" max="255" value="128"></label>
 <label>对比度 <span class="value" id="conVal">1.0</span><input id="contrast" type="range" min="0.4" max="2.5" step="0.1" value="1"></label>
@@ -95,7 +96,7 @@ footer{margin-top:12px;color:#99999f;font-size:10px;line-height:1.6;text-align:c
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-const fileInput=$("file"),modeInput=$("mode"),widthInput=$("width"),thrInput=$("thr"),contrastInput=$("contrast"),ditherInput=$("dither"),invertInput=$("invert"),fontInput=$("font");
+const fileInput=$("file"),modeInput=$("mode"),arrangeInput=$("arrange"),widthInput=$("width"),thrInput=$("thr"),contrastInput=$("contrast"),ditherInput=$("dither"),invertInput=$("invert"),fontInput=$("font");
 const preview=$("preview"),empty=$("empty"),out=$("out"),status=$("status");
 let image=null,lastText="",lastMode="braille",renderTimer=0;
 const DOTS=[[0,0,1],[0,1,2],[0,2,4],[0,3,64],[1,0,8],[1,1,16],[1,2,32],[1,3,128]];
@@ -122,7 +123,10 @@ renderTimer=setTimeout(convert,25);
 function convert(){
 if(!image)return;
 const mode=modeInput.value,cols=Number(widthInput.value);
-const cellW=mode==="braille"?2:2,cellH=4,pxW=cols*cellW;
+const arrange=arrangeInput.value;
+const cellW=mode!=="braille"?2:(arrange==="1x2"||arrange==="dot"?1:2);
+const cellH=mode!=="braille"?4:(arrange==="2x3"?3:arrange==="2x2"||arrange==="1x2"?2:arrange==="dot"?2:4);
+const pxW=cols*cellW;
 const aspect=image.naturalHeight/image.naturalWidth;
 const pxH=Math.max(cellH,Math.ceil((pxW*aspect)/cellH)*cellH);
 const workCanvas=document.createElement("canvas");workCanvas.width=pxW;workCanvas.height=pxH;
@@ -147,11 +151,24 @@ if(x+1<pxW)buf[i+1]+=err*7/16;
 if(y+1<pxH){if(x>0)buf[i+pxW-1]+=err*3/16;buf[i+pxW]+=err*5/16;if(x+1<pxW)buf[i+pxW+1]+=err/16;}
 }
 }else for(let i=0;i<gray.length;i++)black[i]=gray[i]<threshold?1:0;
-for(let cy=0;cy<pxH;cy+=4){
+const QUAD=[" ","▗","▖","▄","▝","▐","▞","▟","▘","▚","▌","▙","▀","▜","▛","█"];
+for(let cy=0;cy<pxH;cy+=cellH){
 let line="";
-for(let cx=0;cx<pxW;cx+=2){
-let mask=0;for(const [dx,dy,bit] of DOTS)if(black[(cy+dy)*pxW+cx+dx])mask|=bit;
+for(let cx=0;cx<pxW;cx+=cellW){
+if(arrange==="dot"){
+line+=black[cy*pxW+cx]?"●":"○";
+}else if(arrange==="1x2"){
+const t=black[cy*pxW+cx],b=black[(cy+1)*pxW+cx];
+line+=t&&b?"█":t?"▀":b?"▄":" ";
+}else if(arrange==="2x2"){
+let m=0;
+if(black[cy*pxW+cx])m|=8; if(black[cy*pxW+cx+1])m|=4;
+if(black[(cy+1)*pxW+cx])m|=2; if(black[(cy+1)*pxW+cx+1])m|=1;
+line+=QUAD[m];
+}else{
+let mask=0;for(const [dx,dy,bit] of DOTS){if(dy<cellH&&black[(cy+dy)*pxW+cx+dx])mask|=bit;}
 line+=String.fromCharCode(0x2800+mask);
+}
 }
 lines.push(line);
 }
@@ -186,7 +203,7 @@ preview.width=pxW;preview.height=pxH;preview.hidden=false;empty.hidden=true;
 const pctx=preview.getContext("2d"),id=pctx.createImageData(pxW,pxH);
 for(let i=0;i<gray.length;i++){const c=Math.round(gray[i]);id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=c;id.data[i*4+3]=255;}
 pctx.putImageData(id,0,0);
-$("resultMeta").textContent=cols+" 列 · "+lines.length+" 行 · "+(mode==="braille"?"盲文":mode==="ascii"?"ASCII":"Unicode");
+$("resultMeta").textContent=cols+" 列 · "+lines.length+" 行 · "+(mode==="braille"?"点阵 "+arrange:mode==="ascii"?"ASCII":"Unicode");
 status.textContent="转换完成。图片未离开当前设备。";
 }
 function loadBlob(blob){
@@ -197,7 +214,7 @@ img.onerror=()=>{URL.revokeObjectURL(url);status.textContent="图片读取失败
 img.src=url;
 }
 fileInput.addEventListener("change",()=>{const f=fileInput.files&&fileInput.files[0];if(f)loadBlob(f);});
-[widthInput,thrInput,contrastInput,ditherInput,invertInput,modeInput].forEach(el=>el.addEventListener("input",scheduleConvert));
+[widthInput,thrInput,contrastInput,ditherInput,invertInput,modeInput,arrangeInput].forEach(el=>el.addEventListener("input",scheduleConvert));
 fontInput.addEventListener("input",syncLabels);
 $("copy").addEventListener("click",async()=>{
 if(!lastText)return;
