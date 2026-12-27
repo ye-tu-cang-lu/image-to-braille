@@ -1820,7 +1820,7 @@ html[data-theme="dark"] .mobile-bar {
     const cols = Number(widthInput.value);
     const arrange = arrangeInput.value;
     const cellW = mode !== "braille" ? 2 : (arrange === "1x2" || arrange === "dot" ? 1 : 2);
-    const cellH = mode !== "braille" ? 4 : (arrange === "2x3" ? 3 : (arrange === "2x2" || arrange === "1x2" || arrange === "dot" ? 2 : 4));
+    const cellH = mode !== "braille" ? 4 : (arrange === "2x3" ? 3 : (arrange === "dot" ? 1 : (arrange === "2x2" || arrange === "1x2" ? 2 : 4)));
 
     const pxW = cols * cellW;
     const aspect = image.naturalHeight / Math.max(1, image.naturalWidth);
@@ -2247,6 +2247,33 @@ html[data-theme="dark"] .mobile-bar {
     if (!t) { showToast("先输入文字"); return; }
     const lines = t.split("\n");
     const simple = /^[A-Za-z0-9 .,_\-+]+$/.test(t);
+
+    if (simple) {
+      const FONT3x5 = {"A": ["010", "101", "111", "101", "101"], "B": ["110", "101", "110", "101", "110"], "C": ["011", "100", "100", "100", "011"], "D": ["110", "101", "101", "101", "110"], "E": ["111", "100", "110", "100", "111"], "F": ["111", "100", "110", "100", "100"], "G": ["011", "100", "101", "101", "011"], "H": ["101", "101", "111", "101", "101"], "I": ["111", "010", "010", "010", "111"], "J": ["001", "001", "001", "101", "010"], "K": ["101", "110", "100", "110", "101"], "L": ["100", "100", "100", "100", "111"], "M": ["101", "111", "111", "101", "101"], "N": ["101", "111", "111", "111", "101"], "O": ["010", "101", "101", "101", "010"], "P": ["110", "101", "110", "100", "100"], "Q": ["010", "101", "101", "110", "011"], "R": ["110", "101", "110", "101", "101"], "S": ["011", "100", "010", "001", "110"], "T": ["111", "010", "010", "010", "010"], "U": ["101", "101", "101", "101", "111"], "V": ["101", "101", "101", "101", "010"], "W": ["101", "101", "111", "111", "101"], "X": ["101", "101", "010", "101", "101"], "Y": ["101", "101", "010", "010", "010"], "Z": ["111", "001", "010", "100", "111"], "0": ["111", "101", "101", "101", "111"], "1": ["010", "110", "010", "010", "111"], "2": ["110", "001", "010", "100", "111"], "3": ["110", "001", "010", "001", "110"], "4": ["101", "101", "111", "001", "001"], "5": ["111", "100", "110", "001", "110"], "6": ["011", "100", "110", "101", "010"], "7": ["111", "001", "010", "010", "010"], "8": ["010", "101", "010", "101", "010"], "9": ["010", "101", "011", "001", "110"], " ": ["000", "000", "000", "000", "000"], ".": ["000", "000", "000", "000", "010"], ",": ["000", "000", "000", "010", "100"], "-": ["000", "000", "111", "000", "000"], "+": ["000", "010", "111", "010", "000"], "_": ["000", "000", "000", "000", "111"], ":": ["000", "010", "000", "010", "000"], "!": ["010", "010", "010", "000", "010"], "?": ["110", "001", "010", "000", "010"], "/": ["001", "001", "010", "100", "100"]};
+      const scale = 20;
+      const rows = lines.map(l => l.toUpperCase());
+      const pxW = Math.max(...rows.map(l => l.length)) * 4 - 1;
+      const pxH = rows.length * 6 - 1;
+      const c = document.createElement("canvas");
+      c.width = pxW * scale; c.height = pxH * scale;
+      const x = c.getContext("2d");
+      x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+      x.fillStyle = "#000";
+      rows.forEach((l, li) => {
+        [...l].forEach((ch, ci) => {
+          const g = FONT3x5[ch] || FONT3x5["?"];
+          g.forEach((row, ry) => [...row].forEach((bit, rx) => {
+            if (bit === "1") x.fillRect((ci * 4 + rx) * scale, (li * 6 + ry) * scale, scale, scale);
+          }));
+        });
+      });
+      const arr = document.getElementById("arrange").value;
+      const wi = document.getElementById("width");
+      wi.value = (arr === "dot" || arr === "1x2") ? pxW : Math.ceil(pxW / 2);
+      wi.dispatchEvent(new Event("input", { bubbles: true }));
+      c.toBlob(loadBlob, "image/png");
+      return;
+    }
     const fs = 160, pad = simple ? 4 : 40;
     const meas = document.createElement("canvas").getContext("2d");
     meas.font = "bold " + fs + "px sans-serif";
