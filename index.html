@@ -2337,11 +2337,11 @@ html[data-theme="dark"] .mobile-bar {
       const x = c.getContext("2d");
       x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
       x.fillStyle = "#000";
-      x.font = Math.round(size * scale * 1.12) + "px " + document.getElementById("fontSel").value;
+      x.font = Math.round(size * scale * 0.98) + "px " + document.getElementById("fontSel").value;
       x.textBaseline = "top"; x.textAlign = "center";
       rows.forEach((l, li) => {
         [...l].forEach((ch, ci) => {
-          x.fillText(ch, (ci * (size + lg) + size / 2) * scale, li * (size + rg) * scale - size * scale * 0.06);
+          x.fillText(ch, (ci * (size + lg) + size / 2) * scale, li * (size + rg) * scale + size * scale * 0.01);
         });
       });
       const arr = document.getElementById("arrange").value;
