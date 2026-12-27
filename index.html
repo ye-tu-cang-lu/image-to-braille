@@ -1338,6 +1338,7 @@ html[data-theme="dark"] .mobile-bar {
     <section data-panel="image">
       <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
       <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
+      <select id="orient" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit"><option value="h">橫排</option><option value="v">豎排（右到左）</option></select>
       <select id="matrixSize" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;background:transparent;color:inherit"><option value="3x5">3×5 最小矩陣</option><option value="5x7">5×7 清晰矩陣</option><option value="han8">漢字 8×8 極限</option><option value="han12">漢字 12×12 最小實用</option><option value="han16">漢字 16×16 清晰</option></select>
       <button id="textBtn" type="button" class="btn btn-tonal" style="margin-top:8px;width:100%">生成文字字符画</button>
     </section>
@@ -2246,7 +2247,13 @@ html[data-theme="dark"] .mobile-bar {
   if (textBtn) textBtn.addEventListener("click", () => {
     const t = document.getElementById("textInput").value.trim();
     if (!t) { showToast("先输入文字"); return; }
-    const lines = t.split("\n");
+    let lines = t.split("\n");
+    if (document.getElementById("orient").value === "v") {
+      const cols = lines.map(l => [...l]);
+      const maxLen = Math.max(...cols.map(c => c.length));
+      lines = Array.from({ length: maxLen }, (_, r) =>
+        cols.slice().reverse().map(c => c[r] || " ").join(""));
+    }
     const simple = /^[A-Za-z0-9 .,_\-+]+$/.test(t);
 
 
