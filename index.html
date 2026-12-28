@@ -1265,6 +1265,7 @@ html[data-theme="dark"] .mobile-bar {
   .png-bg-select { flex: 1 1 100%; }
   .sliders { grid-template-columns: 1fr; }
 }
+  #textSection { display: block !important; }
 </style>
 </head>
 <body>
@@ -1342,7 +1343,7 @@ html[data-theme="dark"] .mobile-bar {
       </div>
     </section>
 
-    <section data-panel="image">
+    <section id="textSection">
       <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
       <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
       <label style="display:block;margin-top:8px">字間距 <span id="letterGapVal">0</span> 點
