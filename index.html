@@ -1097,12 +1097,16 @@ html[data-theme="dark"] .mobile-bar {
 /* Mobile Photo-Editor Locked Split-Screen (<= 768px) */
 @media (max-width: 768px) {
   body {
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow: hidden;
+    height: auto;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
   }
+  * { box-sizing: border-box; min-width: 0; }
+  select, input, textarea { font-size: 16px; }
+  button, select { min-height: 40px; }
   .app-bar {
     position: relative;
     flex: 0 0 auto;
@@ -1113,15 +1117,18 @@ html[data-theme="dark"] .mobile-bar {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
+    overflow: visible;
     padding: 8px 10px 8px;
     gap: 8px;
   }
   .stage {
     order: 1;
-    flex: 1 1 52%;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex: 0 0 auto;
     min-height: 180px;
-    max-height: none;
+    max-height: 45dvh;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -1156,8 +1163,8 @@ html[data-theme="dark"] .mobile-bar {
     order: 2;
     position: static;
     flex: 0 0 auto;
-    max-height: 44%;
-    overflow-y: auto;
+    max-height: none;
+    overflow-y: visible;
     padding: 8px 12px 10px;
     gap: 8px;
     border-radius: 18px;
@@ -1390,7 +1397,7 @@ html[data-theme="dark"] .mobile-bar {
       <label for="emptyDot" style="margin-top:8px">逐點空位 <span class="field-hint">空白不佔信息</span></label>
       <select id="emptyDot">
         <option value="○" selected>○ 空心圓</option>
-        <option value="　">空白（全角）</option>
+        <option value="　">空白（全角，蘋果純文本可能錯位）</option>
       </select>
     </div>
 
@@ -1974,7 +1981,13 @@ html[data-theme="dark"] .mobile-bar {
     lastText = lines.join("\n");
     lastMode = mode;
     out.classList.remove("is-empty");
-    out.textContent = lastText;
+    if (mode === "braille" && arrange === "dot" && lastText.length < 30000) {
+      out.innerHTML = lines.map(line =>
+        [...line].map(ch => `<span style="display:inline-block;width:1em;text-align:center">${ch === " " ? "\u3000" : ch}</span>`).join("")
+      ).join("\n");
+    } else {
+      out.textContent = lastText;
+    }
     setExportDisabled(false);
     if (fitActive) applyFitFontSize();
     clearBtn.hidden = false;
@@ -2169,7 +2182,8 @@ html[data-theme="dark"] .mobile-bar {
     const cx = c.getContext("2d");
     const fontSpec = `${font}px ${MONO_STACK}`;
     cx.font = fontSpec;
-    const textW = Math.max(1, ...lines.map(l => cx.measureText(l).width));
+    const cellW = Math.max(...[...lines.join("")].map(ch => cx.measureText(ch).width), font * 0.6);
+    const textW = Math.max(1, ...lines.map(l => [...l].length)) * cellW;
     const logicalW = Math.ceil(textW + pad * 2);
     const logicalH = Math.ceil(lines.length * lineHeight + pad * 2);
     c.width = Math.round(logicalW * dpr);
@@ -2180,7 +2194,9 @@ html[data-theme="dark"] .mobile-bar {
     cx.font = fontSpec;
     cx.fillStyle = fgHex;
     cx.textBaseline = "top";
-    lines.forEach((line, i) => cx.fillText(line, pad, pad + i * lineHeight));
+    cx.textAlign = "center";
+    lines.forEach((line, i) => [...line].forEach((ch, j) =>
+      cx.fillText(ch, pad + j * cellW + cellW / 2, pad + i * lineHeight)));
     c.toBlob(blob => {
       if (!blob) {
         status.textContent = "PNG 导出失败。";
@@ -2270,10 +2286,21 @@ html[data-theme="dark"] .mobile-bar {
     syncLabels();
     updateModeUI();
   }
+  let liveRaf = 0;
+  function liveRegenerate() {
+    if (!document.getElementById("textInput").value.trim()) return;
+    clearTimeout(liveRaf);
+    liveRaf = setTimeout(() => document.getElementById("textBtn").click(), 30);
+  }
   ["letterGap", "lineGap"].forEach(id => {
     const el = document.getElementById(id);
-    el.addEventListener("input", () => document.getElementById(id + "Val").textContent = el.value);
+    el.addEventListener("input", () => {
+      document.getElementById(id + "Val").textContent = el.value;
+      liveRegenerate();
+    });
   });
+  ["fontSel", "orient", "matrixSize"].forEach(id =>
+    document.getElementById(id).addEventListener("change", liveRegenerate));
 
 
   document.getElementById("sharePage").addEventListener("click", async () => {
