@@ -1519,7 +1519,7 @@ html[data-theme="dark"] .mobile-bar {
     </div>
   </section>
 </main>
-<p style="text-align:center;padding:12px 16px 20px;font-size:13px;opacity:.75">作者：<a href="https://x.com/Nokia_users" target="_blank" rel="noopener">@Nokia_users</a> · <a href="https://t.me/YeTuCangLuHub" target="_blank" rel="noopener">Telegram 頻道</a> · <a href="https://github.com/ye-tu-cang-lu/image-to-braille/issues/new" target="_blank" rel="noopener">問題反饋</a></p>
+<p style="text-align:center;padding:12px 16px 20px;font-size:13px;opacity:.75"><button id="shareSiteBtn" type="button" style="background:none;border:none;color:inherit;font:inherit;cursor:pointer;text-decoration:underline">分享網站</button> · 作者：<a href="https://x.com/Nokia_users" target="_blank" rel="noopener">@Nokia_users</a> · <a href="https://t.me/YeTuCangLuHub" target="_blank" rel="noopener">Telegram 頻道</a> · <a href="https://github.com/ye-tu-cang-lu/image-to-braille/issues/new" target="_blank" rel="noopener">問題反饋</a></p>
 
 
 
@@ -2296,6 +2296,15 @@ html[data-theme="dark"] .mobile-bar {
     document.getElementById(id).addEventListener("change", liveRegenerate));
 
 
+
+  document.getElementById("shareSiteBtn").addEventListener("click", async () => {
+    const data = { title: "圖片字符藝術工作台", text: "圖片/文字轉盲文點陣字符畫，本地處理", url: "https://ye-tu-cang-lu.github.io/image-to-braille/" };
+    if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
+    else {
+      try { await navigator.clipboard.writeText(data.url); showToast("網站鏈接已複製"); }
+      catch (e) { showToast(data.url); }
+    }
+  });
   const textBtn = document.getElementById("textBtn");
   if (textBtn) textBtn.addEventListener("click", () => {
     const t = document.getElementById("textInput").value.trim();
