@@ -2975,8 +2975,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       const size = Number(matrixSel.slice(3));
       const scale = 16;
       const rows = lines;
-      const lg = Number(document.getElementById("letterGap").value);
-      const rg = Number(document.getElementById("lineGap").value);
+      const vertical = document.getElementById("orient").value === "v";
+      const lg = Number(document.getElementById(vertical ? "lineGap" : "letterGap").value);
+      const rg = Number(document.getElementById(vertical ? "letterGap" : "lineGap").value);
       const pxW = Math.max(...rows.map(l => [...l].length)) * (size + lg) - lg;
       const pxH = rows.length * (size + rg) - rg;
       const c = document.createElement("canvas");
@@ -3006,8 +3007,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       const gw = use5 ? 5 : 3, gh = use5 ? 7 : 5;
       const scale = 20;
       const rows = lines;
-      const lg = 1 + Number(document.getElementById("letterGap").value);
-      const rg = 1 + Number(document.getElementById("lineGap").value);
+      const vertical = document.getElementById("orient").value === "v";
+      const lg = Math.max(1 + Number(document.getElementById(vertical ? "lineGap" : "letterGap").value), -(gw - 1));
+      const rg = Math.max(1 + Number(document.getElementById(vertical ? "letterGap" : "lineGap").value), -(gh - 1));
       const pxW = Math.max(...rows.map(l => l.length)) * (gw + lg) - lg;
       const pxH = rows.length * (gh + rg) - rg;
       const c = document.createElement("canvas");
