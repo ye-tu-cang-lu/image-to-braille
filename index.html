@@ -2617,8 +2617,8 @@ apply(theme,false);
 </style>
 
 <style id="mobile-slider-damping-and-full-view">
-/* Slider damping: calmer touch feedback and a larger, easier-to-grab thumb. */
-input[type="range"]{
+/* Keep vertical page scrolling native on touch devices; sliders remain draggable. */
+input[type="range]{
   touch-action:pan-y;
   -webkit-tap-highlight-color:transparent;
   accent-color:var(--primary);
@@ -2638,17 +2638,23 @@ input[type="range"]:active::-moz-range-thumb{
   box-shadow:0 2px 8px rgba(0,0,0,.24);
 }
 @media(max-width:768px){
-  html,body{
-    width:100%;
-    min-height:100%;
+  html{
     height:auto!important;
-    max-height:none!important;
+    min-height:100%;
     overflow-x:hidden!important;
     overflow-y:auto!important;
-    overscroll-behavior-y:contain;
-    scroll-behavior:smooth;
+    touch-action:pan-y;
+    scroll-behavior:auto;
   }
-  body{min-height:100svh;display:flex;flex-direction:column}
+  body{
+    height:auto!important;
+    min-height:100svh;
+    max-height:none!important;
+    overflow:visible!important;
+    touch-action:pan-y;
+    display:flex;
+    flex-direction:column;
+  }
   .app-bar{flex:0 0 auto}
   .workspace{
     width:100%;
@@ -2659,6 +2665,7 @@ input[type="range"]:active::-moz-range-thumb{
     display:flex!important;
     flex-direction:column!important;
     overflow:visible!important;
+    touch-action:pan-y;
     padding:8px 10px calc(14px + env(safe-area-inset-bottom,0px))!important;
     gap:10px!important;
   }
@@ -2670,7 +2677,7 @@ input[type="range"]:active::-moz-range-thumb{
     max-height:42svh!important;
     flex:0 0 auto;
   }
-  .out-wrap{min-height:100px;max-height:34svh;overflow:auto}
+  .out-wrap{min-height:100px;max-height:34svh;overflow:auto;-webkit-overflow-scrolling:touch}
   #out{min-height:100px;max-width:100%}
   .inspector{
     width:100%;
@@ -2711,6 +2718,3 @@ input[type="range"]:active::-moz-range-thumb{
   input[type="range"]::-moz-range-thumb{transition:none!important}
 }
 </style>
-
-</body>
-</html>
