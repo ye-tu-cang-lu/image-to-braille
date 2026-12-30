@@ -1577,6 +1577,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         <button type="button" class="seg-btn" role="radio" data-mode="symbol" aria-checked="false">图标</button>
         <button type="button" class="seg-btn" role="radio" data-mode="led" aria-checked="false">LED灯</button>
       </div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input id="bgBlank" type="checkbox" style="width:18px;height:18px"> <span>背景空位</span> <span class="field-hint">背景留空，文字/图片通用</span></label>
       <div id="squareColors" style="display:none;align-items:center;gap:14px;margin-top:10px;font-size:13px">
         <span>方框颜色</span>
         <label style="display:inline-flex;align-items:center;gap:6px"><span>前景</span><input id="squareFg" type="color" value="#000000" aria-label="方框前景色" style="width:44px;height:32px;padding:0;border:none;background:none;cursor:pointer"></label>
@@ -1753,7 +1754,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   const $ = id => document.getElementById(id);
   const fileInput = $("file"), arrangeInput = $("arrange"), widthInput = $("width"),
         thrInput = $("thr"), contrastInput = $("contrast"), ditherInput = $("dither"),
-        invertInput = $("invert"), fontInput = $("font"), squareFgInput = $("squareFg"), squareBgInput = $("squareBg"), ledColorInput = $("ledColor"), ledGapInput = $("ledGap"), ledOffInput = $("ledOff"), fgSymBtn = $("fgSymBtn"), bgSymBtn = $("bgSymBtn"),
+        invertInput = $("invert"), fontInput = $("font"), squareFgInput = $("squareFg"), squareBgInput = $("squareBg"), ledColorInput = $("ledColor"), ledGapInput = $("ledGap"), ledOffInput = $("ledOff"), bgBlankInput = $("bgBlank"), fgSymBtn = $("fgSymBtn"), bgSymBtn = $("bgSymBtn"),
         preview = $("preview"), empty = $("empty"), out = $("out"), status = $("status"),
         dropZone = $("dropZone"), clearBtn = $("clearBtn"), toast = $("toast"),
         metaTheme = $("metaTheme"), fitBtn = $("fitBtn"), paramsToggle = $("paramsToggle"), paramsBody = $("paramsBody"), paramsSummary = $("paramsSummary"), outWrap = document.querySelector(".out-wrap"), inspector = $("inspector"), liveBubble = $("liveBubble");
@@ -1784,18 +1785,18 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   // chosen fg/bg (pasteable anywhere); ANSI download keeps exact colours.
   function squareExportText() {
     const fg = nearestSquareEmoji(squareFgInput.value), bg = nearestSquareEmoji(squareBgInput.value);
-    return lastText.split("\n").map(l => [...l].map(ch => ch === "⬛" ? fg : bg).join("")).join("\n");
+    return lastText.split("\n").map(l => [...l].map(ch => ch === "⬛" ? fg : ch === "\u3000" ? "\u3000" : bg).join("")).join("\n");
   }
   function squareAnsiText() {
     const f = hexRgb(squareFgInput.value), b = hexRgb(squareBgInput.value);
     return lastText.split("\n").map(l =>
-      [...l].map(ch => { const c = ch === "⬛" ? f : b; return `\x1b[38;2;${c[0]};${c[1]};${c[2]}m█`; }).join("") + "\x1b[0m"
+      [...l].map(ch => { if (ch === "\u3000") return "\u3000"; const c = ch === "⬛" ? f : b; return `\x1b[38;2;${c[0]};${c[1]};${c[2]}m█`; }).join("") + "\x1b[0m"
     ).join("\n");
   }
   function ledAnsiText() {
     const c = hexRgb(ledColorInput.value);
     return lastText.split("\n").map(l =>
-      [...l].map(ch => ch === "●" ? `\x1b[38;2;${c[0]};${c[1]};${c[2]}m●` : "\x1b[38;2;40;40;40m○").join("") + "\x1b[0m"
+      [...l].map(ch => ch === "●" ? `\x1b[38;2;${c[0]};${c[1]};${c[2]}m●` : ch === "\u3000" ? "\u3000" : "\x1b[38;2;40;40;40m○").join("") + "\x1b[0m"
     ).join("\n");
   }
   function exportText() { return lastMode === "square" ? squareExportText() : lastText; }
@@ -1843,7 +1844,8 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     bgSym: "🤍",
     ledColor: "#ff2a1a",
     ledGap: 22,
-    ledOff: "faint"
+    ledOff: "faint",
+    bgBlank: false
   });
 
   function clampRange(val, min, max, fallback, isInt) {
@@ -1871,7 +1873,8 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       bgSym: validSym(raw.bgSym) ? raw.bgSym : DEFAULTS.bgSym,
       ledColor: /^#[0-9a-f]{6}$/i.test(raw.ledColor || "") ? raw.ledColor.toLowerCase() : DEFAULTS.ledColor,
       ledGap: clampRange(raw.ledGap, 0, 60, DEFAULTS.ledGap, true),
-      ledOff: raw.ledOff === "blank" ? "blank" : "faint"
+      ledOff: raw.ledOff === "blank" ? "blank" : "faint",
+      bgBlank: typeof raw.bgBlank === "boolean" ? raw.bgBlank : DEFAULTS.bgBlank
     };
   }
 
@@ -1901,7 +1904,8 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       bgSym: bgSymBtn.textContent,
       ledColor: ledColorInput.value,
       ledGap: ledGapInput.value,
-      ledOff: ledOffInput.value
+      ledOff: ledOffInput.value,
+      bgBlank: bgBlankInput.checked
     });
   }
 
@@ -1928,6 +1932,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     ledGapInput.value = String(s.ledGap);
     $("ledGapVal").textContent = s.ledGap + "%";
     ledOffInput.value = s.ledOff;
+    bgBlankInput.checked = s.bgBlank;
   }
 
   let currentMode = DEFAULTS.mode;
@@ -2253,6 +2258,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     }
 
     const lines = [];
+    const blankBg = bgBlankInput.checked;
     if (mode === "braille") {
       const black = new Uint8Array(pxW * pxH);
       const threshold = Number(thrInput.value);
@@ -2287,9 +2293,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
                 if (black[(cy + dy) * pxW + cx + dx]) m |= 1 << (dy * 2 + dx);
               }
             }
-            line += OCTANTS[m];
+            line += (blankBg && m === 0) ? " " : OCTANTS[m];
           } else if (arrange === "dot") {
-            line += black[cy * pxW + cx] ? "●" : document.getElementById("emptyDot").value;
+            line += black[cy * pxW + cx] ? "●" : blankBg ? "\u3000" : document.getElementById("emptyDot").value;
           } else if (arrange === "1x2") {
             const t = black[cy * pxW + cx], b = black[(cy + 1) * pxW + cx];
             line += t && b ? "█" : t ? "▀" : b ? "▄" : " ";
@@ -2299,13 +2305,13 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
             if (black[cy * pxW + cx + 1]) m |= 4;
             if (black[(cy + 1) * pxW + cx]) m |= 2;
             if (black[(cy + 1) * pxW + cx + 1]) m |= 1;
-            line += QUAD[m];
+            line += QUAD[m]; // QUAD[0] is already a blank slot
           } else {
             let mask = 0;
             for (const [dx, dy, bit] of DOTS) {
               if (dy < cellH && black[(cy + dy) * pxW + cx + dx]) mask |= bit;
             }
-            line += String.fromCharCode(0x2800 + mask);
+            line += (blankBg && mask === 0) ? " " : String.fromCharCode(0x2800 + mask);
           }
         }
         lines.push(line);
@@ -2325,8 +2331,10 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           const r0 = r / n, g0 = g / n, b0 = b / n;
           const adj = v => { let x = (v - 128) * contrast + 128 + bias; if (invert) x = 255 - x; return Math.round(clamp(x)); };
           r = adj(r0); g = adj(g0); b = adj(b0);
-          colorRow.push([r, g, b]);
-          if (mode === "ansi") line += `\x1b[38;2;${r};${g};${b}m█`;
+          const isBlankCell = blankBg && Math.min(r, g, b) >= 235;
+          colorRow.push(isBlankCell ? null : [r, g, b]);
+          if (isBlankCell) line += "\u3000";
+          else if (mode === "ansi") line += `\x1b[38;2;${r};${g};${b}m█`;
           else if (!invert && Math.max(r0, g0, b0) <= 48) {
             line += "⬛"; // near-black stays black, whatever bias/contrast say
           } else if (!invert && Math.min(r0, g0, b0) >= 235) {
@@ -2346,7 +2354,8 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         lines.push(line);
       }
     } else {
-      const ramp = mode === "ascii" ? ASCII : mode === "dotsize" ? DOTSIZES : mode === "square" ? SQUARES : mode === "symbol" ? [bgSymBtn.textContent, fgSymBtn.textContent] : mode === "hex" ? HEXES : mode === "led" ? (ledOffInput.value === "blank" ? ["\u3000","●"] : DOTSIZES) : SHADES;
+      let ramp = mode === "ascii" ? [...ASCII] : mode === "dotsize" ? [...DOTSIZES] : mode === "square" ? [...SQUARES] : mode === "symbol" ? [bgSymBtn.textContent, fgSymBtn.textContent] : mode === "hex" ? [...HEXES] : mode === "led" ? (ledOffInput.value === "blank" ? ["\u3000","●"] : [...DOTSIZES]) : [...SHADES];
+      if (blankBg && (mode === "dotsize" || mode === "square" || mode === "symbol" || mode === "hex" || mode === "led")) ramp[0] = "\u3000";
       const cellValues = [];
       const bias = 128 - Number(thrInput.value);
       for (let cy = 0; cy < pxH; cy += cellH) {
@@ -2395,7 +2404,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     outWrap.classList.toggle("led-board", mode === "led");
     if (mode === "ansi" && lastCellColors) {
       out.innerHTML = lastCellColors.map(row =>
-        row.map(([r, g, b]) => `<span style="color:rgb(${r},${g},${b})">█</span>`).join("")
+        row.map(c => c ? `<span style="color:rgb(${c[0]},${c[1]},${c[2]})">█</span>` : "<span>\u3000</span>").join("")
       ).join("\n");
     } else if ((FIXED_CELL_MODES.has(mode) || (mode === "braille" && arrange === "dot")) && lastText.length < 60000) {
       out.innerHTML = lines.map((line, li) => {
@@ -2407,12 +2416,13 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           if (mode === "led") {
             const gap = Number(ledGapInput.value), d = (100 - gap) / 100, c = ledColorInput.value;
             const on = ch === "●";
-            if (!on && ledOffInput.value === "blank") return `<span style="display:inline-block;width:1em;height:1em;line-height:1em;vertical-align:top"></span>`;
+            if (!on && (ledOffInput.value === "blank" || blankBg)) return `<span style="display:inline-block;width:1em;height:1em;line-height:1em;vertical-align:top"></span>`;
             const bg = on ? `radial-gradient(circle at 35% 32%,#fff 0%,${c} 38%,${c} 72%,rgba(0,0,0,.55) 100%)` : "radial-gradient(circle at 40% 35%,rgba(255,255,255,.10),rgba(255,255,255,.03) 70%)";
             const glow = on ? `;box-shadow:0 0 .32em ${c},0 0 .12em ${c}` : "";
             return `<span style="display:inline-block;width:1em;height:1em;line-height:1em;text-align:center;vertical-align:top"><span class="led-dot" style="width:${d}em;height:${d}em;background:${bg}${glow}"></span></span>`;
           }
           if (mode === "square") {
+            if (ch === "\u3000") return `<span style="display:inline-block;width:1em;height:1em;vertical-align:top"></span>`;
             const c = ch === "⬛" ? squareFgInput.value : squareBgInput.value;
             return `<span style="display:inline-block;width:1em;height:1em;vertical-align:top;background:${c};color:transparent">${disp}</span>`;
           }
@@ -2499,7 +2509,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     if (f) loadBlob(f);
   });
   clearBtn.addEventListener("click", clearImage);
-  [widthInput, thrInput, contrastInput, ditherInput, invertInput, arrangeInput, squareFgInput, squareBgInput, ledColorInput, ledGapInput, ledOffInput, document.getElementById("emptyDot")].forEach(el => {
+  [widthInput, thrInput, contrastInput, ditherInput, invertInput, arrangeInput, squareFgInput, squareBgInput, ledColorInput, ledGapInput, ledOffInput, bgBlankInput, document.getElementById("emptyDot")].forEach(el => {
     el.addEventListener("input", scheduleConvert);
     el.addEventListener("change", scheduleConvert);
   });
@@ -2658,7 +2668,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           const cxp = pad + j * cellW + cellW / 2, cyp = pad + i * lineHeight + lineHeight / 2;
           cx.save();
           if (ch === "●") { cx.shadowColor = ledColorInput.value; cx.shadowBlur = cellW * 0.55; cx.fillStyle = ledColorInput.value; }
-          else if (ledOffInput.value === "blank") { cx.restore(); return; }
+          else if (ledOffInput.value === "blank" || ch === "\u3000") { cx.restore(); return; }
           else cx.fillStyle = "rgba(255,255,255,0.07)";
           cx.beginPath(); cx.arc(cxp, cyp, Math.max(0.6, r), 0, Math.PI * 2); cx.fill();
           if (ch === "●") { cx.shadowBlur = 0; cx.fillStyle = "rgba(255,255,255,0.85)"; cx.beginPath(); cx.arc(cxp - r * 0.32, cyp - r * 0.36, Math.max(0.4, r * 0.28), 0, Math.PI * 2); cx.fill(); }
@@ -2666,6 +2676,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           return;
         }
         if (lastMode === "square") {
+          if (ch === "\u3000") return;
           cx.fillStyle = ch === "⬛" ? squareFgInput.value : squareBgInput.value;
           cx.fillRect(pad + j * cellW, pad + i * lineHeight, cellW, lineHeight);
           return;
@@ -2921,7 +2932,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     </footer>
 <script id="shiguang-i18n">
 (function(){
-var DICT={"拾光主页": ["拾光主頁", "Shiguang Home", "拾光ホーム", "拾光 홈"], "返回拾光主页": ["返回拾光主頁", "Back to Shiguang home", "拾光ホームへ戻る", "拾光 홈으로 돌아가기"], "分享拾光": ["分享拾光", "Share Shiguang", "拾光を共有", "拾光 공유"], "作者 X": ["作者 X", "Author on X", "作者 X", "작성자 X"], "Telegram 频道": ["Telegram 頻道", "Telegram Channel", "Telegram チャンネル", "Telegram 채널"], "语言": ["語言", "Language", "言語", "언어"], "清空": ["清空", "Clear", "クリア", "지우기"], "暂停": ["暫停", "Pause", "一時停止", "일시정지"], "停止": ["停止", "Stop", "停止", "정지"], "播放": ["播放", "Play", "再生", "재생"], "复制": ["複製", "Copy", "コピー", "복사"], "导出 PNG": ["匯出 PNG", "Export PNG", "PNGを書き出す", "PNG 내보내기"], "下载 TXT": ["下載 TXT", "Download TXT", "TXTをダウンロード", "TXT 다운로드"], "链接已复制": ["連結已複製", "Link copied", "リンクをコピーしました", "링크가 복사되었습니다"], "图片字符艺术工作台": ["圖片字元藝術工作台", "Image Character Art Studio", "画像文字アート・スタジオ", "이미지 문자 아트 스튜디오"], "盲文点阵 · ASCII · Unicode 阴影 · 离线可用": ["盲文點陣 · ASCII · Unicode 陰影 · 離線可用", "Braille dots · ASCII · Unicode shade · works offline", "点字ドット · ASCII · Unicode シェード · オフライン可", "점자 도트 · ASCII · Unicode 음영 · 오프라인 가능"], "100% 本地": ["100% 本地", "100% Local", "100% ローカル", "100% 로컬"], "示例图": ["範例圖", "Sample image", "サンプル画像", "예시 이미지"], "浅色": ["淺色", "Light", "ライト", "라이트"], "深色": ["深色", "Dark", "ダーク", "다크"], "自动": ["自動", "Auto", "自動", "자동"], "宽度": ["寬度", "Width", "幅", "너비"], "阈值": ["閾值", "Threshold", "しきい値", "임계값"], "对比度": ["對比度", "Contrast", "コントラスト", "대비"], "字号": ["字號", "Font size", "文字サイズ", "글자 크기"], "模式": ["模式", "Mode", "モード", "모드"], "输入": ["輸入", "Input", "入力", "입력"], "处理": ["處理", "Process", "処理", "처리"], "导出": ["匯出", "Export", "書き出し", "내보내기"], "文字": ["文字", "Text", "文字", "텍스트"], "调整": ["調整", "Adjust", "調整", "조정"], "选项": ["選項", "Options", "オプション", "옵션"], "图片": ["圖片", "Image", "画像", "이미지"], "原图输入": ["原圖輸入", "Image input", "画像入力", "이미지 입력"], "支持拖放 / 粘贴": ["支援拖放 / 貼上", "Drag & drop / paste supported", "ドラッグ＆ドロップ / 貼り付け対応", "드래그 앤 드롭 / 붙여넣기 지원"], "拖入图片、Ctrl/⌘+V 粘贴": ["拖入圖片、Ctrl/⌘+V 貼上", "Drop an image, or paste with Ctrl/⌘+V", "画像をドロップ、または Ctrl/⌘+V で貼り付け", "이미지를 끌어다 놓거나 Ctrl/⌘+V로 붙여넣기"], "或点击下方按钮选择": ["或點擊下方按鈕選擇", "or tap the button below to choose", "または下のボタンで選択", "또는 아래 버튼으로 선택"], "选择图片": ["選擇圖片", "Choose image", "画像を選ぶ", "이미지 선택"], "清除": ["清除", "Clear", "クリア", "지우기"], "文字输入": ["文字輸入", "Text input", "文字入力", "텍스트 입력"], "把文字转成字符画": ["把文字轉成字元畫", "Turn text into character art", "文字を文字アートに変換", "텍스트를 문자 아트로 변환"], "字間距": ["字間距", "Letter spacing", "字間", "자간"], "點": ["點", "dots", "ドット", "점"], "行距": ["行距", "Line spacing", "行間", "줄 간격"], "黑體（默認）": ["黑體（默認）", "Sans (default)", "ゴシック（デフォルト）", "고딕(기본)"], "宋體": ["宋體", "Serif", "明朝", "명조"], "楷體": ["楷體", "Kai", "楷書", "해서"], "仿宋": ["仿宋", "FangSong", "仿宋", "방송"], "圓體": ["圓體", "Rounded", "丸ゴシック", "둥근 고딕"], "等寬": ["等寬", "Monospace", "等幅", "고정폭"], "橫排": ["橫排", "Horizontal", "横書き", "가로쓰기"], "豎排（右到左）": ["豎排（右到左）", "Vertical (right to left)", "縦書き（右から左）", "세로쓰기(오른쪽에서 왼쪽)"], "3×5 最小矩陣": ["3×5 最小矩陣", "3×5 smallest matrix", "3×5 最小マトリクス", "3×5 최소 매트릭스"], "5×7 清晰矩陣": ["5×7 清晰矩陣", "5×7 clear matrix", "5×7 クリアマトリクス", "5×7 선명 매트릭스"], "漢字 8×8 極限": ["漢字 8×8 極限", "Hanzi 8×8 extreme", "漢字 8×8 極限", "한자 8×8 극한"], "漢字 12×12 最小實用": ["漢字 12×12 最小實用", "Hanzi 12×12 smallest practical", "漢字 12×12 最小実用", "한자 12×12 최소 실용"], "漢字 16×16 清晰": ["漢字 16×16 清晰", "Hanzi 16×16 clear", "漢字 16×16 クリア", "한자 16×16 선명"], "生成文字字符画": ["生成文字字元畫", "Generate character art", "文字アートを生成", "문자 아트 생성"], "参数设置": ["參數設定", "Settings", "パラメータ設定", "매개변수 설정"], "转换模式": ["轉換模式", "Conversion mode", "変換モード", "변환 모드"], "盲文": ["盲文", "Braille", "点字", "점자"], "阴影": ["陰影", "Shade", "シェード", "음영"], "彩色ANSI": ["彩色ANSI", "Color ANSI", "カラーANSI", "컬러 ANSI"], "六边形": ["六邊形", "Hexagon", "六角形", "육각형"], "圆点": ["圓點", "Dots", "ドット", "원점"], "方框": ["方框", "Squares", "四角", "사각형"], "LED灯": ["LED燈", "LED", "LED", "LED"], "灯色": ["燈色", "LED colour", "LEDの色", "LED 색상"], "间距": ["間距", "Spacing", "間隔", "간격"], "灭点": ["滅點", "Off dots", "消灯ドット", "꺼진 점"], "暗点": ["暗點", "Faint dot", "暗いドット", "흐린 점"], "空位": ["空位", "Blank", "空白", "빈칸"], "图标": ["圖標", "Icons", "アイコン", "아이콘"], "图标替换": ["圖標替換", "Icon replacement", "アイコン置換", "아이콘 교체"], "粘贴任意图标": ["貼上任意圖標", "Paste any icon", "任意のアイコンを貼り付け", "아무 아이콘 붙여넣기"], "搜索图标：爱心 / 猫 / heart / cat": ["搜尋圖標：愛心 / 貓 / heart / cat", "Search icons: heart / cat", "アイコン検索：heart / cat", "아이콘 검색: heart / cat"], "全部": ["全部", "All", "すべて", "전체"], "表情": ["表情", "Faces", "顔", "표정"], "人物": ["人物", "People", "人物", "사람"], "动物": ["動物", "Animals", "動物", "동물"], "食物": ["食物", "Food", "食べ物", "음식"], "旅行": ["旅行", "Travel", "旅行", "여행"], "活动": ["活動", "Activities", "アクティビティ", "활동"], "自然": ["自然", "Nature", "自然", "자연"], "物品": ["物品", "Objects", "物", "사물"], "符号": ["符號", "Symbols", "記号", "기호"], "方框颜色": ["方框顏色", "Square colours", "四角の色", "사각형 색상"], "前景": ["前景", "Foreground", "前景", "전경"], "背景": ["背景", "Background", "背景", "배경"], "下载 ANSI": ["下載 ANSI", "Download ANSI", "ANSIをダウンロード", "ANSI 다운로드"], "点阵排列": ["點陣排列", "Dot arrangement", "ドット配列", "도트 배열"], "仅盲文模式": ["僅盲文模式", "Braille mode only", "点字モードのみ", "점자 모드 전용"], "2×4 盲文点阵（8 点）": ["2×4 盲文點陣（8 點）", "2×4 braille dots (8-dot)", "2×4 点字ドット（8点）", "2×4 점자 도트(8점)"], "2×3 六点盲文": ["2×3 六點盲文", "2×3 six-dot braille", "2×3 六点点字", "2×3 여섯 점 점자"], "2×2 象限点阵": ["2×2 象限點陣", "2×2 quadrant dots", "2×2 象限ドット", "2×2 사분면 도트"], "1×2 上下点阵": ["1×2 上下點陣", "1×2 vertical dots", "1×2 上下ドット", "1×2 상하 도트"], "逐点 ●○ 点阵": ["逐點 ●○ 點陣", "Per-dot ●○ matrix", "ドットごと ●○ マトリクス", "점별 ●○ 매트릭스"], "2×4 八分方块（Unicode 16，部分字体显示方框）": ["2×4 八分方塊（Unicode 16，部分字體顯示方框）", "2×4 octant blocks (Unicode 16; some fonts show boxes)", "2×4 オクタント（Unicode 16、一部フォントで豆腐）", "2×4 옥탄트(Unicode 16, 일부 글꼴에서 상자로 표시)"], "逐點空位": ["逐點空位", "Empty dot cell", "空ドット", "빈 점"], "空白不佔信息": ["空白不佔資訊", "Blank, no information", "空白、情報なし", "공백, 정보 없음"], "○ 空心圓": ["○ 空心圓", "○ Hollow circle", "○ 白丸", "○ 빈 원"], "空白（全角，蘋果純文本可能錯位）": ["空白（全角，蘋果純文字可能錯位）", "Blank (full-width; may misalign in Apple plain text)", "空白（全角、Apple プレーンテキストでずれる可能性）", "공백(전각, Apple 일반 텍스트에서 어긋날 수 있음)"], "宽度（字符列）": ["寬度（字元列）", "Width (columns)", "幅（列数）", "너비(열 수)"], "二值阈值": ["二值閾值", "Binary threshold", "二値しきい値", "이진 임계값"], "显示与导出字号": ["顯示與匯出字號", "Display & export font size", "表示・書き出し文字サイズ", "표시·내보내기 글자 크기"], "Floyd-Steinberg 抖动": ["Floyd-Steinberg 抖動", "Floyd-Steinberg dithering", "Floyd-Steinberg ディザ", "Floyd-Steinberg 디더링"], "误差扩散增强灰度细节": ["誤差擴散增強灰度細節", "Error diffusion enhances grayscale detail", "誤差拡散でグレースケールの細部を強化", "오차 확산으로 회색조 디테일 강화"], "反相明暗": ["反相明暗", "Invert brightness", "明暗反転", "명암 반전"], "适合深色背景展示": ["適合深色背景展示", "Good for dark backgrounds", "暗い背景に最適", "어두운 배경에 적합"], "参数自动保存": ["參數自動儲存", "Settings auto-saved", "パラメータ自動保存", "매개변수 자동 저장"], "恢复默认参数": ["恢復預設參數", "Reset defaults", "デフォルトに戻す", "기본값 복원"], "字符画结果": ["字元畫結果", "Character art result", "文字アート結果", "문자 아트 결과"], "等待图片": ["等待圖片", "Waiting for image", "画像待ち", "이미지 대기"], "适应屏幕": ["適應螢幕", "Fit screen", "画面に合わせる", "화면에 맞추기"], "PNG 背景：跟随主题": ["PNG 背景：跟隨主題", "PNG background: follow theme", "PNG 背景：テーマに合わせる", "PNG 배경: 테마 따르기"], "PNG 背景：深色": ["PNG 背景：深色", "PNG background: dark", "PNG 背景：ダーク", "PNG 배경: 다크"], "PNG 背景：浅色": ["PNG 背景：淺色", "PNG background: light", "PNG 背景：ライト", "PNG 배경: 라이트"], "复制字符画": ["複製字元畫", "Copy character art", "文字アートをコピー", "문자 아트 복사"], "选择、拖入或粘贴图片，或点击顶部「示例图」立即预览效果。": ["選擇、拖入或貼上圖片，或點擊頂部「範例圖」立即預覽效果。", "Choose, drop or paste an image, or tap “Sample image” at the top to preview.", "画像を選択・ドロップ・貼り付け、または上部の「サンプル画像」でプレビュー。", "이미지를 선택·끌어다 놓기·붙여넣기 하거나 상단의 “예시 이미지”로 미리 보세요."], "尚未选择图片。": ["尚未選擇圖片。", "No image selected yet.", "まだ画像が選択されていません。", "아직 선택한 이미지가 없습니다."], "盲文 2×4：每字符编码 2×4 像素 · 全程本地内存处理": ["盲文 2×4：每字元編碼 2×4 像素 · 全程本地記憶體處理", "Braille 2×4: each character encodes 2×4 pixels · all processed locally in memory", "点字 2×4：1文字で 2×4 ピクセルを符号化 · すべてローカルメモリで処理", "점자 2×4: 문자 하나가 2×4 픽셀 인코딩 · 모두 로컬 메모리에서 처리"], "输入文字，例如：干就完了": ["輸入文字，例如：干就完了", "Enter text, e.g. 干就完了", "文字を入力（例：干就完了）", "텍스트 입력 (예: 干就完了)"], "PNG 导出背景": ["PNG 匯出背景", "PNG export background", "PNG 書き出し背景", "PNG 내보내기 배경"], "减小字号": ["減小字號", "Decrease font size", "文字を小さく", "글자 작게"], "减少宽度": ["減少寬度", "Decrease width", "幅を減らす", "너비 줄이기"], "减少阈值": ["減少閾值", "Decrease threshold", "しきい値を下げる", "임계값 낮추기"], "参数与图片输入": ["參數與圖片輸入", "Settings & image input", "パラメータと画像入力", "매개변수와 이미지 입력"], "图像选项": ["圖像選項", "Image options", "画像オプション", "이미지 옵션"], "增加宽度": ["增加寬度", "Increase width", "幅を増やす", "너비 늘리기"], "增加阈值": ["增加閾值", "Increase threshold", "しきい値を上げる", "임계값 높이기"], "增大字号": ["增大字號", "Increase font size", "文字を大きく", "글자 크게"], "外观主题": ["外觀主題", "Appearance theme", "外観テーマ", "외관 테마"], "字符画文本": ["字元畫文字", "Character art text", "文字アートテキスト", "문자 아트 텍스트"], "字符画输出工作区": ["字元畫輸出工作區", "Character art output area", "文字アート出力エリア", "문자 아트 출력 영역"], "快捷导出操作": ["快捷匯出操作", "Quick export actions", "クイック書き出し", "빠른 내보내기"], "提高对比度": ["提高對比度", "Increase contrast", "コントラストを上げる", "대비 높이기"], "灰度缩放预览": ["灰度縮放預覽", "Grayscale scale preview", "グレースケール縮小プレビュー", "회색조 축소 미리보기"], "试试示例图": ["試試範例圖", "Try the sample image", "サンプル画像を試す", "예시 이미지 사용"], "调节工具": ["調節工具", "Adjustment tools", "調整ツール", "조절 도구"], "转换参数": ["轉換參數", "Conversion settings", "変換パラメータ", "변환 매개변수"], "降低对比度": ["降低對比度", "Decrease contrast", "コントラストを下げる", "대비 낮추기"], "所有图像处理均在浏览器内存中完成，不上传任何数据": ["所有圖像處理均在瀏覽器記憶體中完成，不上傳任何資料", "All image processing happens in browser memory; nothing is uploaded", "すべての画像処理はブラウザーメモリ内で行われ、アップロードされません", "모든 이미지 처리는 브라우저 메모리에서 이뤄지며 업로드되지 않습니다"], "浅色主题": ["淺色主題", "Light theme", "ライトテーマ", "라이트 테마"], "深色主题": ["深色主題", "Dark theme", "ダークテーマ", "다크 테마"], "清除当前图片": ["清除目前圖片", "Clear current image", "現在の画像をクリア", "현재 이미지 지우기"], "缩放字号以适应屏幕宽度": ["縮放字號以適應螢幕寬度", "Scale font to fit screen width", "画面幅に合わせて文字を調整", "화면 너비에 맞춰 글자 조정"], "跟随系统主题": ["跟隨系統主題", "Follow system theme", "システムテーマに合わせる", "시스템 테마 따르기"], "盲文 2x4：每字符编码像素网格 · 全程本地内存处理": ["盲文 2x4：每字元編碼像素網格 · 全程本地記憶體處理", "Braille 2x4: each character encodes a pixel grid · all processed locally in memory", "点字 2x4：1文字でピクセルグリッドを符号化 · すべてローカルメモリで処理", "점자 2x4: 문자 하나가 픽셀 격자 인코딩 · 모두 로컬 메모리에서 처리"], "盲文点阵选项": ["盲文點陣選項", "Braille dot options", "点字ドットオプション", "점자 도트 옵션"], "先输入文字": ["先輸入文字", "Enter text first", "先に文字を入力してください", "먼저 텍스트를 입력하세요"], "網站鏈接已複製": ["網站連結已複製", "Site link copied", "サイトリンクをコピーしました", "사이트 링크가 복사되었습니다"], "已复制": ["已複製", "Copied", "コピーしました", "복사되었습니다"]}, PAT=[["^盲文 2[×x]4 · 宽(\\d+) · 阈值(\\d+)$", ["盲文 2×4 · 寬$1 · 閾值$2", "Braille 2×4 · width $1 · threshold $2", "点字 2×4 · 幅$1 · しきい値$2", "점자 2×4 · 너비 $1 · 임계값 $2"]], ["^(.+) · 宽(\\d+) · 阈值(\\d+)$", ["$1 · 寬$2 · 閾值$3", "$1 · width $2 · threshold $3", "$1 · 幅$2 · しきい値$3", "$1 · 너비 $2 · 임계값 $3"]]];
+var DICT={"拾光主页": ["拾光主頁", "Shiguang Home", "拾光ホーム", "拾光 홈"], "返回拾光主页": ["返回拾光主頁", "Back to Shiguang home", "拾光ホームへ戻る", "拾光 홈으로 돌아가기"], "分享拾光": ["分享拾光", "Share Shiguang", "拾光を共有", "拾光 공유"], "作者 X": ["作者 X", "Author on X", "作者 X", "작성자 X"], "Telegram 频道": ["Telegram 頻道", "Telegram Channel", "Telegram チャンネル", "Telegram 채널"], "语言": ["語言", "Language", "言語", "언어"], "清空": ["清空", "Clear", "クリア", "지우기"], "暂停": ["暫停", "Pause", "一時停止", "일시정지"], "停止": ["停止", "Stop", "停止", "정지"], "播放": ["播放", "Play", "再生", "재생"], "复制": ["複製", "Copy", "コピー", "복사"], "导出 PNG": ["匯出 PNG", "Export PNG", "PNGを書き出す", "PNG 내보내기"], "下载 TXT": ["下載 TXT", "Download TXT", "TXTをダウンロード", "TXT 다운로드"], "链接已复制": ["連結已複製", "Link copied", "リンクをコピーしました", "링크가 복사되었습니다"], "图片字符艺术工作台": ["圖片字元藝術工作台", "Image Character Art Studio", "画像文字アート・スタジオ", "이미지 문자 아트 스튜디오"], "盲文点阵 · ASCII · Unicode 阴影 · 离线可用": ["盲文點陣 · ASCII · Unicode 陰影 · 離線可用", "Braille dots · ASCII · Unicode shade · works offline", "点字ドット · ASCII · Unicode シェード · オフライン可", "점자 도트 · ASCII · Unicode 음영 · 오프라인 가능"], "100% 本地": ["100% 本地", "100% Local", "100% ローカル", "100% 로컬"], "示例图": ["範例圖", "Sample image", "サンプル画像", "예시 이미지"], "浅色": ["淺色", "Light", "ライト", "라이트"], "深色": ["深色", "Dark", "ダーク", "다크"], "自动": ["自動", "Auto", "自動", "자동"], "宽度": ["寬度", "Width", "幅", "너비"], "阈值": ["閾值", "Threshold", "しきい値", "임계값"], "对比度": ["對比度", "Contrast", "コントラスト", "대비"], "字号": ["字號", "Font size", "文字サイズ", "글자 크기"], "模式": ["模式", "Mode", "モード", "모드"], "输入": ["輸入", "Input", "入力", "입력"], "处理": ["處理", "Process", "処理", "처리"], "导出": ["匯出", "Export", "書き出し", "내보내기"], "文字": ["文字", "Text", "文字", "텍스트"], "调整": ["調整", "Adjust", "調整", "조정"], "选项": ["選項", "Options", "オプション", "옵션"], "图片": ["圖片", "Image", "画像", "이미지"], "原图输入": ["原圖輸入", "Image input", "画像入力", "이미지 입력"], "支持拖放 / 粘贴": ["支援拖放 / 貼上", "Drag & drop / paste supported", "ドラッグ＆ドロップ / 貼り付け対応", "드래그 앤 드롭 / 붙여넣기 지원"], "拖入图片、Ctrl/⌘+V 粘贴": ["拖入圖片、Ctrl/⌘+V 貼上", "Drop an image, or paste with Ctrl/⌘+V", "画像をドロップ、または Ctrl/⌘+V で貼り付け", "이미지를 끌어다 놓거나 Ctrl/⌘+V로 붙여넣기"], "或点击下方按钮选择": ["或點擊下方按鈕選擇", "or tap the button below to choose", "または下のボタンで選択", "또는 아래 버튼으로 선택"], "选择图片": ["選擇圖片", "Choose image", "画像を選ぶ", "이미지 선택"], "清除": ["清除", "Clear", "クリア", "지우기"], "文字输入": ["文字輸入", "Text input", "文字入力", "텍스트 입력"], "把文字转成字符画": ["把文字轉成字元畫", "Turn text into character art", "文字を文字アートに変換", "텍스트를 문자 아트로 변환"], "字間距": ["字間距", "Letter spacing", "字間", "자간"], "點": ["點", "dots", "ドット", "점"], "行距": ["行距", "Line spacing", "行間", "줄 간격"], "黑體（默認）": ["黑體（默認）", "Sans (default)", "ゴシック（デフォルト）", "고딕(기본)"], "宋體": ["宋體", "Serif", "明朝", "명조"], "楷體": ["楷體", "Kai", "楷書", "해서"], "仿宋": ["仿宋", "FangSong", "仿宋", "방송"], "圓體": ["圓體", "Rounded", "丸ゴシック", "둥근 고딕"], "等寬": ["等寬", "Monospace", "等幅", "고정폭"], "橫排": ["橫排", "Horizontal", "横書き", "가로쓰기"], "豎排（右到左）": ["豎排（右到左）", "Vertical (right to left)", "縦書き（右から左）", "세로쓰기(오른쪽에서 왼쪽)"], "3×5 最小矩陣": ["3×5 最小矩陣", "3×5 smallest matrix", "3×5 最小マトリクス", "3×5 최소 매트릭스"], "5×7 清晰矩陣": ["5×7 清晰矩陣", "5×7 clear matrix", "5×7 クリアマトリクス", "5×7 선명 매트릭스"], "漢字 8×8 極限": ["漢字 8×8 極限", "Hanzi 8×8 extreme", "漢字 8×8 極限", "한자 8×8 극한"], "漢字 12×12 最小實用": ["漢字 12×12 最小實用", "Hanzi 12×12 smallest practical", "漢字 12×12 最小実用", "한자 12×12 최소 실용"], "漢字 16×16 清晰": ["漢字 16×16 清晰", "Hanzi 16×16 clear", "漢字 16×16 クリア", "한자 16×16 선명"], "生成文字字符画": ["生成文字字元畫", "Generate character art", "文字アートを生成", "문자 아트 생성"], "参数设置": ["參數設定", "Settings", "パラメータ設定", "매개변수 설정"], "转换模式": ["轉換模式", "Conversion mode", "変換モード", "변환 모드"], "盲文": ["盲文", "Braille", "点字", "점자"], "阴影": ["陰影", "Shade", "シェード", "음영"], "彩色ANSI": ["彩色ANSI", "Color ANSI", "カラーANSI", "컬러 ANSI"], "六边形": ["六邊形", "Hexagon", "六角形", "육각형"], "圆点": ["圓點", "Dots", "ドット", "원점"], "方框": ["方框", "Squares", "四角", "사각형"], "LED灯": ["LED燈", "LED", "LED", "LED"], "灯色": ["燈色", "LED colour", "LEDの色", "LED 색상"], "间距": ["間距", "Spacing", "間隔", "간격"], "灭点": ["滅點", "Off dots", "消灯ドット", "꺼진 점"], "暗点": ["暗點", "Faint dot", "暗いドット", "흐린 점"], "空位": ["空位", "Blank", "空白", "빈칸"], "背景空位": ["背景空位", "Blank background", "背景を空白に", "배경 빈칸"], "背景留空，文字/图片通用": ["背景留空，文字/圖片通用", "Leave background empty (text & image)", "背景を空ける（文字・画像共通）", "배경 비우기 (텍스트·이미지 공통)"], "图标": ["圖標", "Icons", "アイコン", "아이콘"], "图标替换": ["圖標替換", "Icon replacement", "アイコン置換", "아이콘 교체"], "粘贴任意图标": ["貼上任意圖標", "Paste any icon", "任意のアイコンを貼り付け", "아무 아이콘 붙여넣기"], "搜索图标：爱心 / 猫 / heart / cat": ["搜尋圖標：愛心 / 貓 / heart / cat", "Search icons: heart / cat", "アイコン検索：heart / cat", "아이콘 검색: heart / cat"], "全部": ["全部", "All", "すべて", "전체"], "表情": ["表情", "Faces", "顔", "표정"], "人物": ["人物", "People", "人物", "사람"], "动物": ["動物", "Animals", "動物", "동물"], "食物": ["食物", "Food", "食べ物", "음식"], "旅行": ["旅行", "Travel", "旅行", "여행"], "活动": ["活動", "Activities", "アクティビティ", "활동"], "自然": ["自然", "Nature", "自然", "자연"], "物品": ["物品", "Objects", "物", "사물"], "符号": ["符號", "Symbols", "記号", "기호"], "方框颜色": ["方框顏色", "Square colours", "四角の色", "사각형 색상"], "前景": ["前景", "Foreground", "前景", "전경"], "背景": ["背景", "Background", "背景", "배경"], "下载 ANSI": ["下載 ANSI", "Download ANSI", "ANSIをダウンロード", "ANSI 다운로드"], "点阵排列": ["點陣排列", "Dot arrangement", "ドット配列", "도트 배열"], "仅盲文模式": ["僅盲文模式", "Braille mode only", "点字モードのみ", "점자 모드 전용"], "2×4 盲文点阵（8 点）": ["2×4 盲文點陣（8 點）", "2×4 braille dots (8-dot)", "2×4 点字ドット（8点）", "2×4 점자 도트(8점)"], "2×3 六点盲文": ["2×3 六點盲文", "2×3 six-dot braille", "2×3 六点点字", "2×3 여섯 점 점자"], "2×2 象限点阵": ["2×2 象限點陣", "2×2 quadrant dots", "2×2 象限ドット", "2×2 사분면 도트"], "1×2 上下点阵": ["1×2 上下點陣", "1×2 vertical dots", "1×2 上下ドット", "1×2 상하 도트"], "逐点 ●○ 点阵": ["逐點 ●○ 點陣", "Per-dot ●○ matrix", "ドットごと ●○ マトリクス", "점별 ●○ 매트릭스"], "2×4 八分方块（Unicode 16，部分字体显示方框）": ["2×4 八分方塊（Unicode 16，部分字體顯示方框）", "2×4 octant blocks (Unicode 16; some fonts show boxes)", "2×4 オクタント（Unicode 16、一部フォントで豆腐）", "2×4 옥탄트(Unicode 16, 일부 글꼴에서 상자로 표시)"], "逐點空位": ["逐點空位", "Empty dot cell", "空ドット", "빈 점"], "空白不佔信息": ["空白不佔資訊", "Blank, no information", "空白、情報なし", "공백, 정보 없음"], "○ 空心圓": ["○ 空心圓", "○ Hollow circle", "○ 白丸", "○ 빈 원"], "空白（全角，蘋果純文本可能錯位）": ["空白（全角，蘋果純文字可能錯位）", "Blank (full-width; may misalign in Apple plain text)", "空白（全角、Apple プレーンテキストでずれる可能性）", "공백(전각, Apple 일반 텍스트에서 어긋날 수 있음)"], "宽度（字符列）": ["寬度（字元列）", "Width (columns)", "幅（列数）", "너비(열 수)"], "二值阈值": ["二值閾值", "Binary threshold", "二値しきい値", "이진 임계값"], "显示与导出字号": ["顯示與匯出字號", "Display & export font size", "表示・書き出し文字サイズ", "표시·내보내기 글자 크기"], "Floyd-Steinberg 抖动": ["Floyd-Steinberg 抖動", "Floyd-Steinberg dithering", "Floyd-Steinberg ディザ", "Floyd-Steinberg 디더링"], "误差扩散增强灰度细节": ["誤差擴散增強灰度細節", "Error diffusion enhances grayscale detail", "誤差拡散でグレースケールの細部を強化", "오차 확산으로 회색조 디테일 강화"], "反相明暗": ["反相明暗", "Invert brightness", "明暗反転", "명암 반전"], "适合深色背景展示": ["適合深色背景展示", "Good for dark backgrounds", "暗い背景に最適", "어두운 배경에 적합"], "参数自动保存": ["參數自動儲存", "Settings auto-saved", "パラメータ自動保存", "매개변수 자동 저장"], "恢复默认参数": ["恢復預設參數", "Reset defaults", "デフォルトに戻す", "기본값 복원"], "字符画结果": ["字元畫結果", "Character art result", "文字アート結果", "문자 아트 결과"], "等待图片": ["等待圖片", "Waiting for image", "画像待ち", "이미지 대기"], "适应屏幕": ["適應螢幕", "Fit screen", "画面に合わせる", "화면에 맞추기"], "PNG 背景：跟随主题": ["PNG 背景：跟隨主題", "PNG background: follow theme", "PNG 背景：テーマに合わせる", "PNG 배경: 테마 따르기"], "PNG 背景：深色": ["PNG 背景：深色", "PNG background: dark", "PNG 背景：ダーク", "PNG 배경: 다크"], "PNG 背景：浅色": ["PNG 背景：淺色", "PNG background: light", "PNG 背景：ライト", "PNG 배경: 라이트"], "复制字符画": ["複製字元畫", "Copy character art", "文字アートをコピー", "문자 아트 복사"], "选择、拖入或粘贴图片，或点击顶部「示例图」立即预览效果。": ["選擇、拖入或貼上圖片，或點擊頂部「範例圖」立即預覽效果。", "Choose, drop or paste an image, or tap “Sample image” at the top to preview.", "画像を選択・ドロップ・貼り付け、または上部の「サンプル画像」でプレビュー。", "이미지를 선택·끌어다 놓기·붙여넣기 하거나 상단의 “예시 이미지”로 미리 보세요."], "尚未选择图片。": ["尚未選擇圖片。", "No image selected yet.", "まだ画像が選択されていません。", "아직 선택한 이미지가 없습니다."], "盲文 2×4：每字符编码 2×4 像素 · 全程本地内存处理": ["盲文 2×4：每字元編碼 2×4 像素 · 全程本地記憶體處理", "Braille 2×4: each character encodes 2×4 pixels · all processed locally in memory", "点字 2×4：1文字で 2×4 ピクセルを符号化 · すべてローカルメモリで処理", "점자 2×4: 문자 하나가 2×4 픽셀 인코딩 · 모두 로컬 메모리에서 처리"], "输入文字，例如：干就完了": ["輸入文字，例如：干就完了", "Enter text, e.g. 干就完了", "文字を入力（例：干就完了）", "텍스트 입력 (예: 干就完了)"], "PNG 导出背景": ["PNG 匯出背景", "PNG export background", "PNG 書き出し背景", "PNG 내보내기 배경"], "减小字号": ["減小字號", "Decrease font size", "文字を小さく", "글자 작게"], "减少宽度": ["減少寬度", "Decrease width", "幅を減らす", "너비 줄이기"], "减少阈值": ["減少閾值", "Decrease threshold", "しきい値を下げる", "임계값 낮추기"], "参数与图片输入": ["參數與圖片輸入", "Settings & image input", "パラメータと画像入力", "매개변수와 이미지 입력"], "图像选项": ["圖像選項", "Image options", "画像オプション", "이미지 옵션"], "增加宽度": ["增加寬度", "Increase width", "幅を増やす", "너비 늘리기"], "增加阈值": ["增加閾值", "Increase threshold", "しきい値を上げる", "임계값 높이기"], "增大字号": ["增大字號", "Increase font size", "文字を大きく", "글자 크게"], "外观主题": ["外觀主題", "Appearance theme", "外観テーマ", "외관 테마"], "字符画文本": ["字元畫文字", "Character art text", "文字アートテキスト", "문자 아트 텍스트"], "字符画输出工作区": ["字元畫輸出工作區", "Character art output area", "文字アート出力エリア", "문자 아트 출력 영역"], "快捷导出操作": ["快捷匯出操作", "Quick export actions", "クイック書き出し", "빠른 내보내기"], "提高对比度": ["提高對比度", "Increase contrast", "コントラストを上げる", "대비 높이기"], "灰度缩放预览": ["灰度縮放預覽", "Grayscale scale preview", "グレースケール縮小プレビュー", "회색조 축소 미리보기"], "试试示例图": ["試試範例圖", "Try the sample image", "サンプル画像を試す", "예시 이미지 사용"], "调节工具": ["調節工具", "Adjustment tools", "調整ツール", "조절 도구"], "转换参数": ["轉換參數", "Conversion settings", "変換パラメータ", "변환 매개변수"], "降低对比度": ["降低對比度", "Decrease contrast", "コントラストを下げる", "대비 낮추기"], "所有图像处理均在浏览器内存中完成，不上传任何数据": ["所有圖像處理均在瀏覽器記憶體中完成，不上傳任何資料", "All image processing happens in browser memory; nothing is uploaded", "すべての画像処理はブラウザーメモリ内で行われ、アップロードされません", "모든 이미지 처리는 브라우저 메모리에서 이뤄지며 업로드되지 않습니다"], "浅色主题": ["淺色主題", "Light theme", "ライトテーマ", "라이트 테마"], "深色主题": ["深色主題", "Dark theme", "ダークテーマ", "다크 테마"], "清除当前图片": ["清除目前圖片", "Clear current image", "現在の画像をクリア", "현재 이미지 지우기"], "缩放字号以适应屏幕宽度": ["縮放字號以適應螢幕寬度", "Scale font to fit screen width", "画面幅に合わせて文字を調整", "화면 너비에 맞춰 글자 조정"], "跟随系统主题": ["跟隨系統主題", "Follow system theme", "システムテーマに合わせる", "시스템 테마 따르기"], "盲文 2x4：每字符编码像素网格 · 全程本地内存处理": ["盲文 2x4：每字元編碼像素網格 · 全程本地記憶體處理", "Braille 2x4: each character encodes a pixel grid · all processed locally in memory", "点字 2x4：1文字でピクセルグリッドを符号化 · すべてローカルメモリで処理", "점자 2x4: 문자 하나가 픽셀 격자 인코딩 · 모두 로컬 메모리에서 처리"], "盲文点阵选项": ["盲文點陣選項", "Braille dot options", "点字ドットオプション", "점자 도트 옵션"], "先输入文字": ["先輸入文字", "Enter text first", "先に文字を入力してください", "먼저 텍스트를 입력하세요"], "網站鏈接已複製": ["網站連結已複製", "Site link copied", "サイトリンクをコピーしました", "사이트 링크가 복사되었습니다"], "已复制": ["已複製", "Copied", "コピーしました", "복사되었습니다"]}, PAT=[["^盲文 2[×x]4 · 宽(\\d+) · 阈值(\\d+)$", ["盲文 2×4 · 寬$1 · 閾值$2", "Braille 2×4 · width $1 · threshold $2", "点字 2×4 · 幅$1 · しきい値$2", "점자 2×4 · 너비 $1 · 임계값 $2"]], ["^(.+) · 宽(\\d+) · 阈值(\\d+)$", ["$1 · 寬$2 · 閾值$3", "$1 · width $2 · threshold $3", "$1 · 幅$2 · しきい値$3", "$1 · 너비 $2 · 임계값 $3"]]];
 var LANGS=["zh-CN","zh-TW","en","ja","ko"], IDX={"zh-TW":0,"en":1,"ja":2,"ko":3};
 var lang="zh-CN";
 try{var s=localStorage.getItem("shiguang-language");if(s&&LANGS.indexOf(s)>=0)lang=s;}catch(e){}
