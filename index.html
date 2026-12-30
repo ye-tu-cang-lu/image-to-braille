@@ -2381,17 +2381,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   });
   ["fontSel", "orient", "matrixSize"].forEach(id =>
     document.getElementById(id).addEventListener("change", liveRegenerate));
-
-
-
-  document.getElementById("shareSiteBtn")?.addEventListener("click", async () => {
-    const data = { title: "圖片字符藝術工作台", text: "圖片/文字轉盲文點陣字符畫，本地處理", url: "https://ye-tu-cang-lu.github.io/image-to-braille/" };
-    if (navigator.share) { try { await navigator.share(data); } catch (e) {} }
-    else {
-      try { await navigator.clipboard.writeText(data.url); showToast("網站鏈接已複製"); }
-      catch (e) { showToast(data.url); }
-    }
-  });
   const textBtn = document.getElementById("textBtn");
   if (textBtn) textBtn.addEventListener("click", () => {
     const t = document.getElementById("textInput").value.trim();
@@ -2522,7 +2511,8 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
 
 
 <script>if("serviceWorker" in navigator && location.protocol==="https:"){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<footer id="shiguang-footer" style="display:flex;justify-content:center;flex-wrap:wrap;gap:15px;margin:25px 0 18px;font-size:12px;opacity:.85">
+<style>@media(max-width:768px){#shiguang-footer{margin-bottom:calc(96px + env(safe-area-inset-bottom))!important}}</style>
+<footer id="shiguang-footer" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:15px;margin:25px auto 18px;padding:0 14px;box-sizing:border-box;font-size:12px;line-height:1.6;opacity:.85">
       <button id="shareBtn" type="button" style="border:0;background:none;color:inherit;padding:0;cursor:pointer;font:inherit">分享拾光</button>
       <a href="https://x.com/Nokia_users" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">作者 X</a>
       <a href="https://t.me/YeTuCangLuHub" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:none">Telegram 频道</a>
@@ -2565,9 +2555,11 @@ sel.id="shiguang-lang"; sel.setAttribute("aria-label","Language");
 sel.style.cssText="position:fixed;top:10px;right:10px;z-index:999;max-width:132px;border:1px solid rgba(128,128,128,.5);border-radius:999px;padding:7px 28px 7px 11px;background:Canvas;color:CanvasText;font:inherit;font-size:12px";
 [["zh-CN","简体中文"],["en","English"],["zh-TW","繁體中文"],["ja","日本語"],["ko","한국어"]].forEach(function(o){var op=document.createElement("option");op.value=o[0];op.textContent=o[1];sel.appendChild(op);});
 document.body.appendChild(sel);
+document.querySelectorAll("footer:not(#shiguang-footer),#unified-footer").forEach(function(e){e.remove();});
+var TITLES={"zh-CN":"图片字符艺术工作台","zh-TW":"圖片字元藝術工作台","en":"Image Character Art Studio","ja":"画像文字アート・スタジオ","ko":"이미지 문자 아트 스튜디오"};
 function apply(){
   document.documentElement.lang=lang; sel.value=lang;
-  var tv=lang==="zh-CN"?origTitle:tr(origTitle); if(tv)document.title=tv;
+  document.title=TITLES[lang]||origTitle;
   walk(document.body);
   try{localStorage.setItem("shiguang-language",lang);}catch(e){}
 }
