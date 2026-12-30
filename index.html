@@ -1184,11 +1184,9 @@ html[data-theme="dark"] .mobile-bar {
     display: none !important;
   }
   .inspector[data-active-tool="image"] [data-panel="image"],
-  .inspector[data-active-tool="width"] [data-panel="width"],
-  .inspector[data-active-tool="thr"] [data-panel="thr"],
-  .inspector[data-active-tool="contrast"] [data-panel="contrast"],
-  .inspector[data-active-tool="font"] [data-panel="font"],
+  .inspector[data-active-tool="text"] [data-panel="text"],
   .inspector[data-active-tool="mode"] [data-panel="mode"],
+  .inspector[data-active-tool="tune"] [data-panel="tune"],
   .inspector[data-active-tool="options"] [data-panel="options"] {
     display: flex !important;
     flex-direction: column;
@@ -1401,14 +1399,12 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
 <main class="workspace">
   <!-- Left Inspector Sidebar -->
   <aside class="card inspector" id="inspector" data-active-tool="image" aria-label="参数与图片输入">
-    <div class="mobile-tool-strip" role="tablist" aria-label="调节工具">
-      <button type="button" class="tool-chip" role="tab" data-tool="width" aria-selected="false">宽度</button>
-      <button type="button" class="tool-chip" role="tab" data-tool="thr" aria-selected="false">阈值</button>
-      <button type="button" class="tool-chip" role="tab" data-tool="contrast" aria-selected="false">对比度</button>
-      <button type="button" class="tool-chip" role="tab" data-tool="font" aria-selected="false">字号</button>
-      <button type="button" class="tool-chip" role="tab" data-tool="mode" aria-selected="false">模式</button>
-      <button type="button" class="tool-chip" role="tab" data-tool="options" aria-selected="false">选项</button>
+    <div class="mobile-tool-strip" role="tablist" aria-label="工作区">
       <button type="button" class="tool-chip" role="tab" data-tool="image" aria-selected="true">图片</button>
+      <button type="button" class="tool-chip" role="tab" data-tool="text" aria-selected="false">文字</button>
+      <button type="button" class="tool-chip" role="tab" data-tool="mode" aria-selected="false">模式</button>
+      <button type="button" class="tool-chip" role="tab" data-tool="tune" aria-selected="false">调整</button>
+      <button type="button" class="tool-chip" role="tab" data-tool="options" aria-selected="false">更多</button>
     </div>
     <section data-panel="image">
       <p class="group-label"><span>原图输入</span><span>支持拖放 / 粘贴</span></p>
@@ -1431,7 +1427,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       </div>
     </section>
 
-    <section id="textSection">
+    <section id="textSection" data-panel="text">
       <p class="group-label"><span>文字输入</span><span>把文字转成字符画</span></p>
       <textarea id="textInput" rows="3" placeholder="输入文字，例如：干就完了" style="width:100%;box-sizing:border-box;padding:10px;border-radius:12px;border:1px solid var(--outline-variant,#ccc);font-size:16px;background:transparent;color:inherit"></textarea>
       <label style="display:block;margin-top:8px">字間距 <span id="letterGapVal">0</span> 點
@@ -1493,7 +1489,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     <hr class="divider">
 
     <section class="sliders" aria-label="转换参数">
-      <div class="slider-row" data-panel="width">
+      <div class="slider-row" data-panel="tune">
         <div class="slider-head">
           <label for="width">宽度（字符列）</label>
           <span class="val-pill" id="widthVal">48</span>
@@ -1504,7 +1500,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           <button type="button" class="step-btn" data-step-target="width" data-step="1" aria-label="增加宽度">+</button>
         </div>
       </div>
-      <div class="slider-row" data-panel="thr">
+      <div class="slider-row" data-panel="tune">
         <div class="slider-head">
           <label for="thr" id="thrLabel">二值阈值</label>
           <span class="val-pill" id="thrVal">128</span>
@@ -1515,7 +1511,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           <button type="button" class="step-btn" data-step-target="thr" data-step="1" aria-label="增加阈值">+</button>
         </div>
       </div>
-      <div class="slider-row" data-panel="contrast">
+      <div class="slider-row" data-panel="tune">
         <div class="slider-head">
           <label for="contrast">对比度</label>
           <span class="val-pill" id="conVal">1.0</span>
@@ -1526,7 +1522,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
           <button type="button" class="step-btn" data-step-target="contrast" data-step="0.1" aria-label="提高对比度">+</button>
         </div>
       </div>
-      <div class="slider-row" data-panel="font">
+      <div class="slider-row" data-panel="tune">
         <div class="slider-head">
           <label for="font">显示与导出字号</label>
           <span class="val-pill" id="fontVal">12px</span>
@@ -2124,7 +2120,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       convert();
       if (!hasAutoSwitchedTool && inspector && inspector.getAttribute("data-active-tool") === "image") {
         hasAutoSwitchedTool = true;
-        setActiveTool("width");
+        setActiveTool("tune");
       }
     };
     img.onerror = () => {
