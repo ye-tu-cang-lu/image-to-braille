@@ -1876,7 +1876,16 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       return units.concat(tail).map(u => u.raw).join("");
     }).join("\n");
   }
-  function exportText() { return trimArtText(lastMode === "square" ? squareExportText() : lastText); }
+  function exportText() {
+    const text = trimArtText(lastMode === "square" ? squareExportText() : lastText);
+    // Fixed-cell (fullwidth) modes: blank cells become U+3164 HANGUL FILLER
+    // in copy/TXT -- fullwidth like emoji, invisible, but not whitespace,
+    // so chat apps neither trim leading blanks nor collapse them.
+    // Halfwidth modes (ascii/shade/braille/ansi) keep real spaces, where
+    // the filler would be double width; ANSI downloads keep spaces too,
+    // since terminals render them one cell wide.
+    return FIXED_CELL_MODES.has(lastMode) ? text.replace(/\u3000/g, "\u3164") : text;
+  }
   const QUAD = [" ","▗","▖","▄","▝","▐","▞","▟","▘","▚","▌","▙","▀","▜","▛","█"];
   // Programmatically verified 256/256 unique Unicode 16.0 Block Octants (U+1CD00..U+1CDE5 + 26 unified blocks)
   const OCTANTS = [..." 𜺨𜺫🮂𜴀▘𜴁𜴂𜴃𜴄▝𜴅𜴆𜴇𜴈▀𜴉𜴊𜴋𜴌🯦𜴍𜴎𜴏𜴐𜴑𜴒𜴓𜴔𜴕𜴖𜴗𜴘𜴙𜴚𜴛𜴜𜴝𜴞𜴟🯧𜴠𜴡𜴢𜴣𜴤𜴥𜴦𜴧𜴨𜴩𜴪𜴫𜴬𜴭𜴮𜴯𜴰𜴱𜴲𜴳𜴴𜴵🮅𜺣𜴶𜴷𜴸𜴹𜴺𜴻𜴼𜴽𜴾𜴿𜵀𜵁𜵂𜵃𜵄▖𜵅𜵆𜵇𜵈▌𜵉𜵊𜵋𜵌▞𜵍𜵎𜵏𜵐▛𜵑𜵒𜵓𜵔𜵕𜵖𜵗𜵘𜵙𜵚𜵛𜵜𜵝𜵞𜵟𜵠𜵡𜵢𜵣𜵤𜵥𜵦𜵧𜵨𜵩𜵪𜵫𜵬𜵭𜵮𜵯𜵰𜺠𜵱𜵲𜵳𜵴𜵵𜵶𜵷𜵸𜵹𜵺𜵻𜵼𜵽𜵾𜵿𜶀𜶁𜶂𜶃𜶄𜶅𜶆𜶇𜶈𜶉𜶊𜶋𜶌𜶍𜶎𜶏▗𜶐𜶑𜶒𜶓▚𜶔𜶕𜶖𜶗▐𜶘𜶙𜶚𜶛▜𜶜𜶝𜶞𜶟𜶠𜶡𜶢𜶣𜶤𜶥𜶦𜶧𜶨𜶩𜶪𜶫▂𜶬𜶭𜶮𜶯𜶰𜶱𜶲𜶳𜶴𜶵𜶶𜶷𜶸𜶹𜶺𜶻𜶼𜶽𜶾𜶿𜷀𜷁𜷂𜷃𜷄𜷅𜷆𜷇𜷈𜷉𜷊𜷋𜷌𜷍𜷎𜷏𜷐𜷑𜷒𜷓𜷔𜷕𜷖𜷗𜷘𜷙𜷚▄𜷛𜷜𜷝𜷞▙𜷟𜷠𜷡𜷢▟𜷣▆𜷤𜷥█"];
