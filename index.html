@@ -1850,6 +1850,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   let lastText = "";
   let lastMode = DEFAULTS.mode;
   let lastCellColors = null;
+  let lastColsEm = 0;
   let rafId = 0;
   let toastTimer = 0;
   const workCanvas = document.createElement("canvas");
@@ -1893,22 +1894,45 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     paramsSummary.textContent = `${modeLabel} · 宽${widthInput.value} · 阈值${thrInput.value}`;
   }
 
+  const FIXED_CELL_MODES = new Set(["hex", "dotsize", "emoji"]);
+  function fitAvailW() {
+    const cs = getComputedStyle(out);
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    return Math.max(80, out.clientWidth - pad - 2);
+  }
   function applyFitFontSize() {
-    if (!fitActive || !lastText) {
+    if (!lastText) {
+      out.style.fontSize = fontInput.value + "px";
+      fitBtn.setAttribute("aria-pressed", "false");
+      fitBtn.textContent = "适应屏幕";
+      return;
+    }
+    const availW = fitAvailW();
+    if (FIXED_CELL_MODES.has(lastMode) && lastColsEm > 0) {
+      // Fixed 1em cells: deterministic width. Always cap so the whole
+      // picture fits the screen width with no horizontal crop; the fit
+      // button additionally enlarges up to the fitted size.
+      const cap = availW / lastColsEm;
+      const size = fitActive ? Math.min(24, cap) : Math.min(Number(fontInput.value), cap);
+      out.style.fontSize = Math.max(1.5, size).toFixed(2) + "px";
+      fitBtn.setAttribute("aria-pressed", String(fitActive));
+      fitBtn.textContent = fitActive ? "还原字号" : "适应屏幕";
+      return;
+    }
+    if (!fitActive) {
       out.style.fontSize = fontInput.value + "px";
       fitBtn.setAttribute("aria-pressed", "false");
       fitBtn.textContent = "适应屏幕";
       return;
     }
     const lines = lastText.split("\n");
-    const longest = lines.map(l => l.replace(ANSI_RE, "")).reduce((a, b) => (b.length > a.length ? b : a), "");
-    const availW = Math.max(120, outWrap.clientWidth - 36);
+    const longest = lines.map(l => l.replace(ANSI_RE, "")).reduce((a, b) => ([...b].length > [...a].length ? b : a), "");
     const probe = document.createElement("canvas").getContext("2d");
     const testSize = 20;
     probe.font = `${testSize}px ${MONO_STACK}`;
     const measuredW = Math.max(1, probe.measureText(longest).width);
-    const fitSize = Math.max(4, Math.min(24, (availW / measuredW) * testSize * 0.96));
-    out.style.fontSize = fitSize.toFixed(1) + "px";
+    const fitSize = Math.max(1.5, Math.min(24, (availW / measuredW) * testSize * 0.98));
+    out.style.fontSize = fitSize.toFixed(2) + "px";
     fitBtn.setAttribute("aria-pressed", "true");
     fitBtn.textContent = "还原字号";
   }
@@ -1921,7 +1945,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   });
 
   window.addEventListener("resize", () => {
-    if (fitActive && lastText) applyFitFontSize();
+    if (lastText && (fitActive || FIXED_CELL_MODES.has(lastMode))) applyFitFontSize();
   });
 
   // Mobile collapsible parameter drawer (starts collapsed on <= 768px only when an image exists)
@@ -2046,13 +2070,17 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     const mode = currentMode;
     const cols = Number(widthInput.value);
     const arrange = arrangeInput.value;
-    const squareCell = mode === "emoji" || mode === "hex";
+    const squareCell = mode === "emoji" || mode === "hex" || mode === "dotsize";
     const cellW = squareCell ? 1 : mode !== "braille" ? 2 : (arrange === "1x2" || arrange === "dot" ? 1 : 2);
     const cellH = squareCell ? 1 : mode !== "braille" ? 4 : (arrange === "2x3" ? 3 : (arrange === "dot" ? 1 : (arrange === "2x2" || arrange === "1x2" ? 2 : 4)));
+    // Display cell width/height ratio for fixed-cell modes (1em wide spans):
+    // hex line-height .92, emoji 1, dotsize 1.08. Rows follow this ratio so
+    // the rendered picture keeps the source aspect instead of stretching.
+    const displayRatio = mode === "hex" ? 1 / 0.92 : mode === "emoji" ? 1 : mode === "dotsize" ? 1 / 1.08 : cellW / cellH;
 
     const pxW = cols * cellW;
     const aspect = image.naturalHeight / Math.max(1, image.naturalWidth);
-    const rawPxH = Math.ceil((pxW * aspect) / cellH) * cellH;
+    const rawPxH = Math.ceil(cols * aspect * displayRatio) * cellH;
     const clamped = rawPxH > MAX_PX_H;
     const pxH = Math.max(cellH, Math.min(MAX_PX_H, Math.floor(rawPxH / cellH) * cellH));
 
@@ -2142,13 +2170,22 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
             const i = ((cy + dy) * pxW + cx + dx) * 4, a = pixels[i + 3] / 255;
             r += pixels[i] * a + 255 * (1 - a); g += pixels[i + 1] * a + 255 * (1 - a); b += pixels[i + 2] * a + 255 * (1 - a); n++;
           }
-          const adj = v => { let x = (v / n - 128) * contrast + 128 + bias; if (invert) x = 255 - x; return Math.round(clamp(x)); };
-          r = adj(r); g = adj(g); b = adj(b);
+          const r0 = r / n, g0 = g / n, b0 = b / n;
+          const adj = v => { let x = (v - 128) * contrast + 128 + bias; if (invert) x = 255 - x; return Math.round(clamp(x)); };
+          r = adj(r0); g = adj(g0); b = adj(b0);
           colorRow.push([r, g, b]);
           if (mode === "ansi") line += `\x1b[38;2;${r};${g};${b}m█`;
-          else {
+          else if (!invert && Math.max(r0, g0, b0) <= 48) {
+            line += "⬛"; // near-black stays black, whatever bias/contrast say
+          } else if (!invert && Math.min(r0, g0, b0) >= 235) {
+            line += "⬜";
+          } else {
             let best = EMOJI_PALETTE[0], bd = Infinity;
-            for (const e of EMOJI_PALETTE) { const d = (r-e[1])**2 + (g-e[2])**2 + (b-e[3])**2; if (d < bd) { bd = d; best = e; } }
+            for (const e of EMOJI_PALETTE) {
+              const rm = (r + e[1]) / 2;
+              const d = (2 + rm / 256) * (r - e[1]) ** 2 + 4 * (g - e[2]) ** 2 + (2 + (255 - rm) / 256) * (b - e[3]) ** 2;
+              if (d < bd) { bd = d; best = e; }
+            }
             line += best[0];
           }
         }
@@ -2200,20 +2237,31 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     if (mode !== "ansi" && mode !== "emoji") lastCellColors = null;
     lastText = lines.join("\n");
     lastMode = mode;
+    lastColsEm = Math.max(1, ...lines.map(l => [...l.replace(ANSI_RE, "")].length - (l.startsWith(" ") ? 0.5 : 0)));
+    out.style.lineHeight = mode === "hex" ? "0.92" : mode === "emoji" ? "1" : String(ART_LINE_HEIGHT);
     out.classList.remove("is-empty");
     if (mode === "ansi" && lastCellColors) {
       out.innerHTML = lastCellColors.map(row =>
         row.map(([r, g, b]) => `<span style="color:rgb(${r},${g},${b})">█</span>`).join("")
       ).join("\n");
-    } else if ((mode === "dotsize" || (mode === "braille" && arrange === "dot")) && lastText.length < 30000) {
-      out.innerHTML = lines.map(line =>
-        [...line].map(ch => `<span style="display:inline-block;width:1em;text-align:center">${ch === " " ? "\u3000" : ch}</span>`).join("")
-      ).join("\n");
+    } else if ((FIXED_CELL_MODES.has(mode) || (mode === "braille" && arrange === "dot")) && lastText.length < 60000) {
+      out.innerHTML = lines.map((line, li) => {
+        const cells = [...(mode === "hex" && line.startsWith(" ") ? line.slice(1) : line)];
+        const inner = cells.map(ch => {
+          // Force emoji presentation + true colour: ⬛/⬜ otherwise render
+          // as text glyphs in the light foreground colour (black not black).
+          const disp = ch === "⬛" ? "⬛\uFE0F" : ch === "⬜" ? "⬜\uFE0F" : ch === " " ? "\u3000" : ch;
+          const col = ch === "⬛" ? ";color:#000" : ch === "⬜" ? ";color:#fff" : "";
+          return `<span style="display:inline-block;width:1em;text-align:center${col}">${disp}</span>`;
+        }).join("");
+        const offset = mode === "hex" && li % 2 ? ";padding-left:.5em" : "";
+        return `<span style="display:block;white-space:nowrap${offset}">${inner}</span>`;
+      }).join("");
     } else {
       out.textContent = lastText;
     }
     setExportDisabled(false);
-    if (fitActive) applyFitFontSize();
+    applyFitFontSize();
     clearBtn.hidden = false;
 
     preview.width = pxW;
@@ -2241,6 +2289,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     image = null;
     lastText = "";
     lastCellColors = null;
+    lastColsEm = 0;
     fileInput.value = "";
     preview.hidden = true;
     empty.hidden = false;
@@ -2396,7 +2445,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     if (!lastText) return;
     const lines = lastText.replace(ANSI_RE, "").split("\n");
     const font = Number(fontInput.value);
-    const lineHeight = font * ART_LINE_HEIGHT;
+    const lineHeight = font * (lastMode === "hex" ? 0.92 : lastMode === "emoji" ? 1 : ART_LINE_HEIGHT);
     const pad = 24;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const isDark = document.documentElement.getAttribute("data-theme") === "dark";
@@ -2407,8 +2456,10 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     const cx = c.getContext("2d");
     const fontSpec = `${font}px ${MONO_STACK}`;
     cx.font = fontSpec;
-    const cellW = Math.max(...[...lines.join("")].map(ch => cx.measureText(ch).width), font * 0.6);
-    const textW = Math.max(1, ...lines.map(l => [...l].length)) * cellW;
+    const fixedCell = FIXED_CELL_MODES.has(lastMode);
+    const cellW = fixedCell ? font : Math.max(...[...lines.join("")].map(ch => cx.measureText(ch).width), font * 0.6);
+    const colsEm = Math.max(1, ...lines.map(l => [...l].length - (l.startsWith(" ") ? 0.5 : 0)));
+    const textW = colsEm * cellW;
     const logicalW = Math.ceil(textW + pad * 2);
     const logicalH = Math.ceil(lines.length * lineHeight + pad * 2);
     c.width = Math.round(logicalW * dpr);
@@ -2420,13 +2471,20 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     cx.fillStyle = fgHex;
     cx.textBaseline = "top";
     cx.textAlign = "center";
-    lines.forEach((line, i) => [...line].forEach((ch, j) => {
-      if (lastMode === "ansi" && lastCellColors && lastCellColors[i] && lastCellColors[i][j]) {
-        const [r, g, b] = lastCellColors[i][j];
-        cx.fillStyle = `rgb(${r},${g},${b})`;
-      }
-      cx.fillText(ch, pad + j * cellW + cellW / 2, pad + i * lineHeight);
-    }));
+    lines.forEach((line, i) => {
+      const hexOffset = lastMode === "hex" && line.startsWith(" ");
+      const cells = [...(hexOffset ? line.slice(1) : line)];
+      cells.forEach((ch, j) => {
+        cx.fillStyle = fgHex;
+        if (lastMode === "ansi" && lastCellColors && lastCellColors[i] && lastCellColors[i][j]) {
+          const [r, g, b] = lastCellColors[i][j];
+          cx.fillStyle = `rgb(${r},${g},${b})`;
+        } else if (ch === "⬛") cx.fillStyle = "#000000";
+        else if (ch === "⬜") cx.fillStyle = "#FFFFFF";
+        const disp = ch === "⬛" || ch === "⬜" ? ch + "\uFE0F" : ch;
+        cx.fillText(disp, pad + (hexOffset ? cellW / 2 : 0) + j * cellW + cellW / 2, pad + i * lineHeight);
+      });
+    });
     c.toBlob(blob => {
       if (!blob) {
         status.textContent = "PNG 导出失败。";
