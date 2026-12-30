@@ -1691,12 +1691,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       </div>
       <div class="export-actions">
         <button id="fitBtn" type="button" class="btn btn-outlined btn-fit" aria-pressed="false" disabled title="缩放字号以适应屏幕宽度">适应屏幕</button>
-        <button id="save" type="button" class="btn btn-outlined desktop-export-btn" disabled>下载 TXT</button>
-        <button id="png" type="button" class="btn btn-tonal desktop-export-btn" disabled>导出 PNG</button>
-        <button id="copy" type="button" class="btn btn-primary desktop-export-btn" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          复制字符画
-        </button>
       </div>
     </div>
 
@@ -1711,18 +1705,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     </div>
   </section>
 </main>
-
-
-
-
-<nav class="mobile-bar" aria-label="快捷导出操作">
-  <button id="mSave" type="button" class="btn btn-outlined" disabled>TXT</button>
-  <button id="mPng" type="button" class="btn btn-tonal" disabled>导出 PNG</button>
-  <button id="mCopy" type="button" class="btn btn-primary" disabled>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-    复制字符画
-  </button>
-</nav>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1883,7 +1865,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   
   let fitActive = false;
   function setExportDisabled(disabled) {
-    ["copy", "save", "png", "mCopy", "mSave", "mPng", "eCopy", "eSave", "ePng", "fitBtn"].forEach(id => {
+    ["eCopy", "eSave", "ePng", "fitBtn"].forEach(id => {
       const el = $(id);
       if (el) el.disabled = disabled;
     });
@@ -2419,8 +2401,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       area.remove();
     }
   }
-  $("copy").addEventListener("click", doCopy);
-  $("mCopy").addEventListener("click", doCopy);
   $("eCopy").addEventListener("click", doCopy);
 
   function doSave() {
@@ -2437,8 +2417,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     status.textContent = `已下载 ${a.download}。`;
     showToast(`已下载 ${a.download}`);
   }
-  $("save").addEventListener("click", doSave);
-  $("mSave").addEventListener("click", doSave);
   $("eSave").addEventListener("click", doSave);
 
   function doPng() {
@@ -2503,8 +2481,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       showToast("已导出 PNG");
     }, "image/png");
   }
-  $("png").addEventListener("click", doPng);
-  $("mPng").addEventListener("click", doPng);
   $("ePng").addEventListener("click", doPng);
 
   function loadSample() {
