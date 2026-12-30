@@ -1665,11 +1665,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       </div>
       <div class="export-actions">
         <button id="fitBtn" type="button" class="btn btn-outlined btn-fit" aria-pressed="false" disabled title="缩放字号以适应屏幕宽度">适应屏幕</button>
-        <select id="pngBg" class="png-bg-select" aria-label="PNG 导出背景">
-          <option value="theme">PNG 背景：跟随主题</option>
-          <option value="dark">PNG 背景：深色</option>
-          <option value="light">PNG 背景：浅色</option>
-        </select>
         <button id="save" type="button" class="btn btn-outlined desktop-export-btn" disabled>下载 TXT</button>
         <button id="png" type="button" class="btn btn-tonal desktop-export-btn" disabled>导出 PNG</button>
         <button id="copy" type="button" class="btn btn-primary desktop-export-btn" disabled>
@@ -1710,7 +1705,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   const $ = id => document.getElementById(id);
   const fileInput = $("file"), arrangeInput = $("arrange"), widthInput = $("width"),
         thrInput = $("thr"), contrastInput = $("contrast"), ditherInput = $("dither"),
-        invertInput = $("invert"), fontInput = $("font"), pngBgInput = $("pngBg"),
+        invertInput = $("invert"), fontInput = $("font"),
         preview = $("preview"), empty = $("empty"), out = $("out"), status = $("status"),
         dropZone = $("dropZone"), clearBtn = $("clearBtn"), toast = $("toast"),
         metaTheme = $("metaTheme"), fitBtn = $("fitBtn"), paramsToggle = $("paramsToggle"), paramsBody = $("paramsBody"), paramsSummary = $("paramsSummary"), outWrap = document.querySelector(".out-wrap"), inspector = $("inspector"), liveBubble = $("liveBubble");
@@ -1747,7 +1742,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   const STORAGE_KEY = "braille-settings-v2";
   const ALLOWED_MODES = new Set(["braille", "ascii", "unicode"]);
   const ALLOWED_ARRANGES = new Set(["2x4", "2x3", "2x2", "1x2", "dot", "octant"]);
-  const ALLOWED_PNG_BG = new Set(["theme", "dark", "light"]);
   const DEFAULTS = Object.freeze({
     mode: "braille",
     arrange: "2x4",
@@ -1756,8 +1750,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     contrast: 1.0,
     fontSize: 12,
     dither: true,
-    invert: false,
-    pngBg: "theme"
+    invert: false
   });
 
   function clampRange(val, min, max, fallback, isInt) {
@@ -1777,8 +1770,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       contrast: clampRange(raw.contrast, 0.4, 2.5, DEFAULTS.contrast, false),
       fontSize: clampRange(raw.fontSize, 6, 24, DEFAULTS.fontSize, true),
       dither: typeof raw.dither === "boolean" ? raw.dither : DEFAULTS.dither,
-      invert: typeof raw.invert === "boolean" ? raw.invert : DEFAULTS.invert,
-      pngBg: ALLOWED_PNG_BG.has(raw.pngBg) ? raw.pngBg : DEFAULTS.pngBg
+      invert: typeof raw.invert === "boolean" ? raw.invert : DEFAULTS.invert
     };
   }
 
@@ -1801,8 +1793,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       contrast: contrastInput.value,
       fontSize: fontInput.value,
       dither: ditherInput.checked,
-      invert: invertInput.checked,
-      pngBg: pngBgInput.value
+      invert: invertInput.checked
     });
   }
 
@@ -1821,7 +1812,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     fontInput.value = String(s.fontSize);
     ditherInput.checked = s.dither;
     invertInput.checked = s.invert;
-    pngBgInput.value = s.pngBg;
   }
 
   let currentMode = DEFAULTS.mode;
@@ -2233,7 +2223,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     syncLabels();
     saveSettings();
   });
-  pngBgInput.addEventListener("change", saveSettings);
 
   const BUBBLE_LABELS = { width: "宽度", thr: "阈值", contrast: "对比度", font: "字号" };
   function triggerBubbleFor(el) {
@@ -2337,8 +2326,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     const lineHeight = font * ART_LINE_HEIGHT;
     const pad = 24;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const choice = pngBgInput.value;
-    const isDark = choice === "dark" || (choice === "theme" && document.documentElement.getAttribute("data-theme") === "dark");
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const bgHex = isDark ? "#111214" : "#FFFFFF";
     const fgHex = isDark ? "#E3E3E3" : "#1F1F1F";
 
