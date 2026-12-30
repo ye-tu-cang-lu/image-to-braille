@@ -1586,7 +1586,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="flower" aria-checked="false">花形</button>
         <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="dot" aria-checked="false">方点</button>
       </div>
-      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="fgBlank" type="checkbox" style="width:18px;height:18px"> <span>前景空位</span></label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="bgBlank" type="checkbox" style="width:18px;height:18px"> <span>背景空位</span> <span class="field-hint">构成像素的元素留空，文字/图片通用</span></label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="fillerBlank" type="checkbox" checked style="width:18px;height:18px"> <span>隐形空位</span> <span class="field-hint">复制时空位用隐形填充，聊天不吃行首</span></label></div>
+      <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="fgBlank" type="checkbox" style="width:18px;height:18px"> <span>前景空位</span></label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="bgBlank" type="checkbox" style="width:18px;height:18px"> <span>背景空位</span> <span class="field-hint">构成像素的元素留空，文字/图片通用</span></label></div>
       <p class="dot-sub" id="fgBgLabel" style="display:none">前景 / 背景</p>
       <div id="squareColors" style="display:none;align-items:center;gap:14px;margin-top:10px;font-size:13px">
         <span>方框颜色</span>
@@ -1749,6 +1749,7 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         <button id="eSave" type="button" class="btn btn-outlined" disabled>下载 TXT</button>
         <button id="eAnsi" type="button" class="btn btn-outlined" disabled hidden>下载 ANSI</button>
       </div>
+      <label style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;margin-top:12px;font-size:13px"><input id="fillerBlank" type="checkbox" checked style="width:18px;height:18px"> <span>隐形空位</span> <span class="field-hint">复制时空位用隐形填充，聊天不吃行首</span></label>
       <span class="persist-note">参数自动保存</span>
       <button id="resetDefaults" type="button" class="btn btn-ghost btn-reset">恢复默认参数</button>
     </div>
