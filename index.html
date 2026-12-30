@@ -1577,7 +1577,14 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         <button type="button" class="seg-btn" role="radio" data-mode="emoji" aria-checked="false">Emoji</button>
         <button type="button" class="seg-btn" role="radio" data-mode="symbol" aria-checked="false">图标</button>
         <button type="button" class="seg-btn" role="radio" data-mode="led" aria-checked="false">LED灯</button>
-        <button type="button" class="seg-btn" role="radio" data-mode="shape" aria-checked="false">形状</button>
+                <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="star" aria-checked="false">星形</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="diamond" aria-checked="false">菱形</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="triangle" aria-checked="false">三角</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="heart" aria-checked="false">爱心</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="cross" aria-checked="false">十字</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="ring" aria-checked="false">圆环</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="flower" aria-checked="false">花形</button>
+        <button type="button" class="seg-btn" role="radio" data-mode="shape" data-shape="dot" aria-checked="false">方点</button>
       </div>
       <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:13px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="fgBlank" type="checkbox" style="width:18px;height:18px"> <span>前景空位</span></label><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="bgBlank" type="checkbox" style="width:18px;height:18px"> <span>背景空位</span> <span class="field-hint">构成像素的元素留空，文字/图片通用</span></label></div>
       <p class="dot-sub" id="fgBgLabel" style="display:none">前景 / 背景</p>
@@ -1592,19 +1599,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
         <label style="display:inline-flex;align-items:center;gap:6px"><span>间距</span><input id="ledGap" type="range" min="0" max="60" step="1" value="22" aria-label="LED间距" style="width:110px"><span id="ledGapVal">22%</span></label>
         <label style="display:inline-flex;align-items:center;gap:6px"><span>灭点</span><select id="ledOff" aria-label="LED灭点" style="padding:6px 8px;border-radius:10px;border:1px solid var(--outline-variant);background:transparent;color:inherit"><option value="faint">暗点</option><option value="blank">空位</option></select></label>
       </div>
-      <div id="shapeControls" style="display:none;margin-top:10px;font-size:13px">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <span>形状元素</span>
-          <button type="button" class="shape-pick" data-shape="star" aria-label="星形">★</button>
-          <button type="button" class="shape-pick" data-shape="diamond" aria-label="菱形">◆</button>
-          <button type="button" class="shape-pick" data-shape="triangle" aria-label="三角">▲</button>
-          <button type="button" class="shape-pick" data-shape="heart" aria-label="爱心">♥</button>
-          <button type="button" class="shape-pick" data-shape="cross" aria-label="十字">✚</button>
-          <button type="button" class="shape-pick" data-shape="ring" aria-label="圆环">◎</button>
-          <button type="button" class="shape-pick" data-shape="flower" aria-label="花形">✿</button>
-          <button type="button" class="shape-pick" data-shape="dot" aria-label="方点">▪</button>
-          <label style="display:inline-flex;align-items:center;gap:6px;margin-left:6px"><span>前景色</span><input id="shapeColor" type="color" value="#e0245e" aria-label="形状前景色" style="width:44px;height:32px;padding:0;border:none;background:none;cursor:pointer"></label>
-        </div>
+      <div id="shapeControls" style="display:none;align-items:center;gap:14px;margin-top:10px;font-size:13px">
+        <span>形状</span>
+        <label style="display:inline-flex;align-items:center;gap:6px"><span>前景色</span><input id="shapeColor" type="color" value="#e0245e" aria-label="形状前景色" style="width:44px;height:32px;padding:0;border:none;background:none;cursor:pointer"></label>
       </div>
       <div id="symbolPickers" style="display:none;margin-top:10px;font-size:13px">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -1624,8 +1621,6 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
       <style>
       .dot-sub{margin:12px 0 6px;font-size:11px;font-weight:700;letter-spacing:.08em;opacity:.65}
       .out-wrap.led-board{background:#030304!important;border-color:#1c1c1e}.led-dot{display:inline-block;border-radius:50%;vertical-align:middle}
-      .shape-pick{width:38px;height:38px;font-size:19px;border-radius:11px;border:1px solid var(--outline-variant);background:var(--surface);color:inherit;cursor:pointer}
-      .shape-pick[aria-pressed="true"]{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 30%,transparent);color:var(--primary)}
       .sym-pick{width:46px;height:40px;font-size:22px;border-radius:12px;border:1px solid var(--outline-variant);background:var(--surface);cursor:pointer}
       .sym-pick.sel{border-color:var(--primary);box-shadow:0 0 0 2px color-mix(in srgb,var(--primary) 30%,transparent)}
       .sym-swap{width:36px;height:36px;border-radius:50%;border:1px solid var(--outline-variant);background:var(--surface);color:inherit;cursor:pointer}
@@ -1997,18 +1992,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
   let currentMode = DEFAULTS.mode;
   let currentShape = DEFAULTS.shape;
   function syncShapePicks() {
-    document.querySelectorAll("[data-shape]").forEach(btn => btn.setAttribute("aria-pressed", String(btn.dataset.shape === currentShape)));
+    document.querySelectorAll("[data-shape]").forEach(btn => btn.setAttribute("aria-checked", String(currentMode === "shape" && btn.dataset.shape === currentShape)));
   }
   syncShapePicks();
-  document.querySelectorAll("[data-shape]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      if (currentShape === btn.dataset.shape) return;
-      currentShape = btn.dataset.shape;
-      syncShapePicks();
-      saveSettings();
-      if (!image && $("textInput").value.trim()) $("textBtn").click(); else scheduleConvert();
-    });
-  });
   let image = null;
   let lastText = "";
   let lastMode = DEFAULTS.mode;
@@ -2161,11 +2147,11 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
     $("squareColors").style.display = currentMode === "square" ? "flex" : "none";
     $("symbolPickers").style.display = currentMode === "symbol" ? "block" : "none";
     $("ledControls").style.display = currentMode === "led" ? "flex" : "none";
-    $("shapeControls").style.display = currentMode === "shape" ? "block" : "none";
+    $("shapeControls").style.display = currentMode === "shape" ? "flex" : "none";
     $("fgBgLabel").style.display = ["square","symbol","led","shape"].includes(currentMode) ? "block" : "none";
     $("eAnsi").hidden = currentMode !== "square" && currentMode !== "led";
     document.querySelectorAll("[data-mode]").forEach(btn => {
-      btn.setAttribute("aria-checked", String(btn.dataset.mode === currentMode));
+      btn.setAttribute("aria-checked", String(btn.dataset.mode === currentMode && (btn.dataset.mode !== "shape" || btn.dataset.shape === currentShape)));
     });
     const arr = arrangeInput.value;
     $("modeHint").textContent = isBraille
@@ -2186,8 +2172,9 @@ select,textarea{border-color:var(--outline-variant)!important;border-radius:12px
 
   document.querySelectorAll("[data-mode]").forEach(btn => {
     btn.addEventListener("click", () => {
-      if (currentMode === btn.dataset.mode) return;
+      if (currentMode === btn.dataset.mode && (btn.dataset.mode !== "shape" || currentShape === btn.dataset.shape)) return;
       currentMode = btn.dataset.mode;
+      if (btn.dataset.shape) currentShape = btn.dataset.shape;
       updateModeUI();
       saveSettings();
       if (!image && $("textInput").value.trim()) $("textBtn").click(); else scheduleConvert();
