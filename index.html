@@ -3181,9 +3181,11 @@ apply(theme,false);
 </style>
 
 <style id="mobile-slider-damping-and-full-view">
-/* Keep vertical page scrolling native on touch devices; sliders remain draggable. */
+/* Sliders own their touch drag: page must not scroll mid-drag (finger
+   drifting vertically used to scroll the page and make values jump).
+   Scroll the page from anywhere outside a slider instead. */
 input[type="range"]{
-  touch-action:pan-y;
+  touch-action:none;
   -webkit-tap-highlight-color:transparent;
   accent-color:var(--primary);
 }
