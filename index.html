@@ -1568,8 +1568,8 @@ footer{white-space:nowrap}
         <input id="videoFile" type="file" accept="video/*" style="display:none">
       </label>
       <video id="videoPreview" controls playsinline muted loop style="width:100%;max-height:220px;border-radius:12px;background:#000;margin-top:8px" hidden></video>
-      <label style="display:block;margin-top:8px">帧率 <span id="videoFpsVal">10</span> fps
-        <input id="videoFps" type="range" min="4" max="24" step="1" value="10" style="width:100%">
+      <label style="display:block;margin-top:8px">帧率 <span id="videoFpsVal">8</span> fps
+        <input id="videoFps" type="range" min="4" max="24" step="1" value="8" style="width:100%">
       </label>
       <p class="field-hint" style="margin:4px 0">宽度在「调整」里改；点阵模式在「点阵」里选，播放时实时转换。导出最长 60 秒，无声音。</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
@@ -3067,55 +3067,162 @@ footer{white-space:nowrap}
   Object.defineProperty(frameCanvas, "naturalWidth", { get: () => frameCanvas.width });
   Object.defineProperty(frameCanvas, "naturalHeight", { get: () => frameCanvas.height });
   let videoUrl = "", videoPlaying = false, videoTimer = 0, videoExporting = false;
+  let videoLoadToken = 0, videoLoadTimer = 0, videoFrameBusy = false, videoSlowFrames = 0;
   const VIDEO_MAX_EXPORT_SEC = 60;
 
   function grabVideoFrame() {
-    if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth) return false;
-    const scale = Math.min(1, 640 / videoEl.videoWidth);
-    frameCanvas.width = Math.max(2, Math.round(videoEl.videoWidth * scale));
-    frameCanvas.height = Math.max(2, Math.round(videoEl.videoHeight * scale));
-    frameCtx.drawImage(videoEl, 0, 0, frameCanvas.width, frameCanvas.height);
-    image = frameCanvas;
-    convert();
-    return true;
+    if (videoFrameBusy || !videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) return -1;
+    videoFrameBusy = true;
+    const started = performance.now();
+    try {
+      // The dot grid only needs a small source. Drawing a 4K/vertical phone
+      // video at 640px wide first (the old path) made Safari decode, scale and
+      // copy far more pixels than convert() can ever use, on the main thread.
+      const cols = Math.max(3, Math.min(48, Number(widthInput.value) || 48));
+      const targetW = Math.max(96, Math.min(288, cols * 4));
+      const scale = Math.min(1, targetW / videoEl.videoWidth, 384 / videoEl.videoHeight);
+      const nextW = Math.max(2, Math.round(videoEl.videoWidth * scale));
+      const nextH = Math.max(2, Math.round(videoEl.videoHeight * scale));
+      if (frameCanvas.width !== nextW) frameCanvas.width = nextW;
+      if (frameCanvas.height !== nextH) frameCanvas.height = nextH;
+      frameCtx.drawImage(videoEl, 0, 0, nextW, nextH);
+      image = frameCanvas;
+      convert();
+      return performance.now() - started;
+    } catch (err) {
+      if (videoHint) videoHint.textContent = "这一帧转换失败，已暂停；请降低宽度/帧率，或换 MP4（H.264）重试。";
+      setVideoPlaying(false);
+      return -1;
+    } finally {
+      videoFrameBusy = false;
+    }
   }
   function videoTick() {
     if (!videoPlaying) return;
-    grabVideoFrame();
+    if (document.hidden) { videoTimer = setTimeout(videoTick, 500); return; }
+    const elapsed = Math.max(0, grabVideoFrame());
     if (videoExporting) drawExportFrame();
-    const fps = Math.max(4, Math.min(24, Number(videoFpsInput.value) || 10));
-    videoTimer = setTimeout(videoTick, 1000 / fps);
+    let fps = Math.max(4, Math.min(24, Number(videoFpsInput.value) || 8));
+    // Back off instead of queueing synchronous conversions back-to-back. A
+    // slow frame also lowers the selected fps so the page stays responsive.
+    if (elapsed > 180 && fps > 6) {
+      if (++videoSlowFrames >= 3) {
+        fps = Math.max(6, fps - 2);
+        videoFpsInput.value = String(fps);
+        $("videoFpsVal").textContent = String(fps);
+        videoSlowFrames = 0;
+        if (!videoExporting) videoHint.textContent = `设备转换较慢，已自动降到 ${fps} fps，避免卡住。`;
+      }
+    } else videoSlowFrames = 0;
+    const frameBudget = 1000 / fps;
+    const delay = elapsed > frameBudget
+      ? Math.min(600, Math.max(50, elapsed * 0.75))
+      : Math.max(16, frameBudget - elapsed);
+    videoTimer = setTimeout(videoTick, delay);
   }
   function setVideoPlaying(on) {
+    if (on && (!videoEl || !videoEl.src || videoEl.readyState < 1)) return;
     videoPlaying = on;
     clearTimeout(videoTimer);
     if (videoPlayBtn) videoPlayBtn.textContent = on ? "暂停" : "播放点阵";
-    if (on) { videoEl.play().catch(() => {}); videoTick(); }
-    else if (!videoExporting) videoEl.pause();
+    if (on) {
+      if (Number(widthInput.value) > 64) {
+        widthInput.value = "64";
+        syncLabels();
+        saveSettings();
+        videoHint.textContent = "视频播放宽度已限制为 64 列，避免 iPad 卡住；暂停后可再调整。";
+      }
+      const playPromise = videoEl.play();
+      if (playPromise) playPromise.catch(() => {
+        videoPlaying = false;
+        if (videoPlayBtn) videoPlayBtn.textContent = "播放点阵";
+        videoHint.textContent = "视频未能开始播放，请先点视频预览的播放键，或换 MP4（H.264）重试。";
+      });
+      videoTimer = setTimeout(videoTick, 30);
+    } else if (!videoExporting) videoEl.pause();
   }
   if (videoFpsInput) videoFpsInput.addEventListener("input", () => {
     $("videoFpsVal").textContent = videoFpsInput.value;
   });
   if (videoFileInput) videoFileInput.addEventListener("change", () => {
     const f = videoFileInput.files && videoFileInput.files[0];
+    videoFileInput.value = ""; // allow choosing the same file again after an error
     if (!f) return;
+    const token = ++videoLoadToken;
+    clearTimeout(videoLoadTimer);
+    setVideoPlaying(false);
+    videoPlayBtn.disabled = true;
+    videoExportBtn.disabled = true;
+    const sizeMB = f.size / 1048576;
+    const looksVideo = !f.type || f.type.startsWith("video/") || /\.(mp4|m4v|mov|webm)$/i.test(f.name || "");
+    if (!looksVideo) {
+      videoHint.textContent = "这不是可识别的视频文件，请选择 MP4、MOV 或 WebM。";
+      return;
+    }
+    // Saved image settings can be 160 columns; that is far too much DOM work
+    // per video frame on iPad. Video starts at 48 columns or less.
+    if (Number(widthInput.value) > 48) {
+      widthInput.value = "48";
+      syncLabels();
+      saveSettings();
+    }
+    if (sizeMB > 100 && Number(videoFpsInput.value) > 8) {
+      videoFpsInput.value = "8";
+      $("videoFpsVal").textContent = "8";
+    }
+    videoHint.textContent = `正在读取视频（${sizeMB.toFixed(1)} MB）…大文件可能需要十几秒，请勿重复选择。` +
+      (sizeMB > 200 ? " 文件较大，建议压缩到 200 MB、1080p 以内。" : "");
+    status.textContent = "视频加载中…";
+    // Clear the previous source first, then assign the new one on a later
+    // frame so the loading hint actually paints before Safari starts work.
+    videoEl.onloadedmetadata = videoEl.onloadeddata = videoEl.onerror = null;
+    try { videoEl.pause(); videoEl.removeAttribute("src"); videoEl.load(); } catch (_) {}
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(f);
-    videoEl.src = videoUrl;
     videoEl.hidden = false;
-    videoHint.textContent = "视频加载中…";
-    videoEl.onloadedmetadata = () => {
-      const dur = isFinite(videoEl.duration) ? videoEl.duration : 0;
-      videoHint.textContent = `已选择视频 · ${videoEl.videoWidth}×${videoEl.videoHeight} · ${dur.toFixed(1)} 秒` +
-        (dur > VIDEO_MAX_EXPORT_SEC ? `（导出只录前 ${VIDEO_MAX_EXPORT_SEC} 秒）` : "");
-      videoPlayBtn.disabled = false;
-      videoExportBtn.disabled = false;
-      grabVideoFrame();
-    };
-    videoEl.onerror = () => { videoHint.textContent = "视频读取失败，请换 MP4/WebM 试试。"; };
+    videoEl.preload = "metadata";
+    videoLoadTimer = setTimeout(() => {
+      if (token !== videoLoadToken || videoEl.readyState >= 2) return;
+      videoHint.textContent = "视频仍在读取，可能文件过大或编码不受 iPad 浏览器支持。可继续等待，或换 MP4（H.264）、压缩到 200 MB / 1080p 以内重试。";
+      status.textContent = "视频读取较慢…";
+    }, 20000);
+    requestAnimationFrame(() => setTimeout(() => {
+      if (token !== videoLoadToken) return;
+      videoEl.onloadedmetadata = () => {
+        if (token !== videoLoadToken) return;
+        const dur = isFinite(videoEl.duration) ? videoEl.duration : 0;
+        const warnings = [];
+        if (videoEl.videoWidth > 1920 || videoEl.videoHeight > 1920) warnings.push("分辨率较高，已自动缩小转换");
+        if (sizeMB > 200) warnings.push("文件较大，建议 200 MB 以内");
+        if (dur > VIDEO_MAX_EXPORT_SEC) warnings.push(`导出只录前 ${VIDEO_MAX_EXPORT_SEC} 秒`);
+        videoHint.textContent = `已选择视频 · ${videoEl.videoWidth}×${videoEl.videoHeight} · ${dur.toFixed(1)} 秒 · ${sizeMB.toFixed(1)} MB` +
+          (warnings.length ? `（${warnings.join("；")}）` : "");
+        videoPlayBtn.disabled = false;
+      };
+      videoEl.onloadeddata = () => {
+        if (token !== videoLoadToken) return;
+        clearTimeout(videoLoadTimer);
+        videoExportBtn.disabled = false;
+        status.textContent = "视频已加载，可播放点阵。";
+        // Do not convert synchronously inside the media event.
+        requestAnimationFrame(() => { if (token === videoLoadToken && !videoPlaying) grabVideoFrame(); });
+      };
+      videoEl.onerror = () => {
+        if (token !== videoLoadToken) return;
+        clearTimeout(videoLoadTimer);
+        videoPlayBtn.disabled = true;
+        videoExportBtn.disabled = true;
+        videoHint.textContent = "视频读取失败，可能是编码不受支持。请换 MP4（H.264）或 WebM，并尽量压缩到 200 MB / 1080p 以内。";
+        status.textContent = "视频读取失败。";
+      };
+      videoEl.src = videoUrl;
+      videoEl.load();
+    }, 30));
   });
   if (videoPlayBtn) videoPlayBtn.addEventListener("click", () => setVideoPlaying(!videoPlaying));
-  if (videoEl) videoEl.addEventListener("seeked", () => { if (!videoPlaying) grabVideoFrame(); });
+  if (videoEl) videoEl.addEventListener("seeked", () => {
+    if (!videoPlaying) requestAnimationFrame(() => grabVideoFrame());
+  });
 
   // Export: draw current dot-matrix text to a canvas, record it.
   const exportCanvas = document.createElement("canvas");
@@ -3176,7 +3283,7 @@ footer{white-space:nowrap}
     grabVideoFrame();
     sizeExportCanvas();
     drawExportFrame();
-    const fps = Math.max(4, Math.min(24, Number(videoFpsInput.value) || 10));
+    const fps = Math.max(4, Math.min(24, Number(videoFpsInput.value) || 8));
     const stream = exportCanvas.captureStream(fps);
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
     const chunks = [];
