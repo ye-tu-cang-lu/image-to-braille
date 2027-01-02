@@ -3351,18 +3351,36 @@ footer{white-space:nowrap}
   function sizeExportCanvas() {
     if (videoExporting && exportMetrics) return exportMetrics;
     const lines = lastText.replace(ANSI_RE, "").split("\n");
-    const font = Math.max(10, Number(fontInput.value) || 14);
-    const lineHeight = font * (lastMode === "hex" ? 0.92 : FIXED_CELL_MODES.has(lastMode) ? 1 : ART_LINE_HEIGHT);
+    let font = Math.max(10, Number(fontInput.value) || 14);
+    let lineHeight = font * (lastMode === "hex" ? 0.92 : FIXED_CELL_MODES.has(lastMode) ? 1 : ART_LINE_HEIGHT);
     const colsEm = Math.max(1, ...lines.map(l => graphemes(l).length - (l.startsWith(" ") ? 0.5 : 0)));
-    const cellW = FIXED_CELL_MODES.has(lastMode) ? font : font * 0.6;
-    exportCanvas.width = Math.min(1920, Math.ceil(colsEm * cellW + 48));
-    exportCanvas.height = Math.min(1920, Math.ceil(lines.length * lineHeight + 48));
-    exportMetrics = { font, lineHeight, cellW };
+    let cellW = FIXED_CELL_MODES.has(lastMode) ? font : font * 0.6;
+    let pad = 24;
+    // Canvas is exactly cols x cell + padding. If the 1920 cap bites, shrink
+    // the cells (and font/pad) by the same factor instead of clipping the
+    // canvas, so the drawing always fills the frame edge to edge.
+    const rawW = colsEm * cellW + pad * 2, rawH = lines.length * lineHeight + pad * 2;
+    const scale = Math.min(1, 1920 / rawW, 1920 / rawH);
+    if (scale < 1) { font *= scale; lineHeight *= scale; cellW *= scale; pad *= scale; }
+    exportCanvas.width = Math.max(2, Math.round((colsEm * cellW + pad * 2) / 2) * 2);
+    exportCanvas.height = Math.max(2, Math.round((lines.length * lineHeight + pad * 2) / 2) * 2);
+    exportMetrics = { font, lineHeight, cellW, pad, colsEm, rows: lines.length };
     return exportMetrics;
   }
   function drawExportFrame() {
     if (!lastText) return;
-    const { font, lineHeight, cellW } = sizeExportCanvas();
+    const metrics = sizeExportCanvas();
+    const pad = metrics.pad;
+    const lines = lastText.replace(ANSI_RE, "").split("\n");
+    // Derive the cell size from the canvas itself and the CURRENT grid, not
+    // only from the metrics captured at export start. The grid can shrink
+    // after sizing (playback caps width at 64 cols), and drawing the smaller
+    // grid at the old cell size left the picture in the top-left corner.
+    const colsEm = Math.max(1, ...lines.map(l => graphemes(l).length - (l.startsWith(" ") ? 0.5 : 0)));
+    const cellW = (exportCanvas.width - pad * 2) / colsEm;
+    const lineHeight = (exportCanvas.height - pad * 2) / Math.max(1, lines.length);
+    const lineRatio = lastMode === "hex" ? 0.92 : FIXED_CELL_MODES.has(lastMode) ? 1 : ART_LINE_HEIGHT;
+    const font = Math.min(cellW / (FIXED_CELL_MODES.has(lastMode) ? 1 : 0.6), lineHeight / lineRatio);
     const choice = pngBgInput ? pngBgInput.value : "theme";
     const light = choice === "light";
     exportCtx.fillStyle = light ? "#FFFFFF" : "#111214";
@@ -3370,26 +3388,25 @@ footer{white-space:nowrap}
     exportCtx.font = `${font}px ${MONO_STACK}`;
     exportCtx.textBaseline = "top";
     exportCtx.textAlign = "center";
-    const lines = lastText.replace(ANSI_RE, "").split("\n");
     lines.forEach((line, i) => {
       const hexOffset = lastMode === "hex" && line.startsWith(" ");
       graphemes(hexOffset ? line.slice(1) : line).forEach((ch, j) => {
         if (ch === "\u3000" || ch === " ") return;
         if (lastMode === "square") {
           exportCtx.fillStyle = ch === "⬛" ? squareFgInput.value : squareBgInput.value;
-          exportCtx.fillRect(24 + j * cellW, 24 + i * lineHeight, cellW, lineHeight);
+          exportCtx.fillRect(pad + j * cellW, pad + i * lineHeight, cellW, lineHeight);
           return;
         }
         if (lastMode === "led") {
           exportCtx.fillStyle = ch === "●" ? ledColorInput.value : "rgba(255,255,255,0.10)";
           exportCtx.beginPath();
-          exportCtx.arc(24 + j * cellW + cellW / 2, 24 + i * lineHeight + lineHeight / 2, cellW * 0.36, 0, Math.PI * 2);
+          exportCtx.arc(pad + j * cellW + cellW / 2, pad + i * lineHeight + lineHeight / 2, cellW * 0.36, 0, Math.PI * 2);
           exportCtx.fill();
           return;
         }
         exportCtx.fillStyle = ch === "⬛" ? "#000000" : ch === "⬜" ? "#FFFFFF" : light ? "#1F1F1F" : "#E3E3E3";
         const disp = ch === "⬛" || ch === "⬜" ? ch + "\uFE0F" : ch;
-        exportCtx.fillText(disp, 24 + (hexOffset ? cellW / 2 : 0) + j * cellW + cellW / 2, 24 + i * lineHeight);
+        exportCtx.fillText(disp, pad + (hexOffset ? cellW / 2 : 0) + j * cellW + cellW / 2, pad + i * lineHeight);
       });
     });
   }
@@ -3408,6 +3425,11 @@ footer{white-space:nowrap}
     const bitrate = videoExportBitrate(dur, fps);
     const estimateMB = videoExportEstimateMB(dur, fps);
     exportMetrics = null;
+    if (Number(widthInput.value) > 64) {
+      widthInput.value = "64";
+      syncLabels();
+      saveSettings();
+    }
     grabVideoFrame();
     sizeExportCanvas();
     drawExportFrame();
@@ -3432,6 +3454,9 @@ footer{white-space:nowrap}
     videoPlayBtn.disabled = true;
     fileInput.disabled = true;
     videoFpsInput.disabled = true;
+    widthInput.disabled = true;
+    heightInput.disabled = true;
+    fontInput.disabled = true;
     if (videoCancelBtn) { videoCancelBtn.hidden = false; videoCancelBtn.disabled = false; }
     const startedAt = Date.now();
     const showProgress = () => {
@@ -3452,6 +3477,9 @@ footer{white-space:nowrap}
       videoPlayBtn.disabled = false;
       fileInput.disabled = false;
       videoFpsInput.disabled = false;
+      widthInput.disabled = false;
+      heightInput.disabled = false;
+      fontInput.disabled = false;
       if (videoCancelBtn) videoCancelBtn.hidden = true;
       setVideoPlaying(false);
       if (videoExportCancelled || recorderFailed) {
