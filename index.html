@@ -2794,9 +2794,37 @@ footer{white-space:nowrap}
     const lineHeight = font * (lastMode === "hex" ? 0.92 : lastMode === "emoji" || lastMode === "square" || lastMode === "symbol" || lastMode === "led" || lastMode === "shape" ? 1 : ART_LINE_HEIGHT);
     const pad = 24;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
-    const bgHex = lastMode === "led" ? "#030304" : isDark ? "#111214" : "#FFFFFF";
-    const fgHex = isDark ? "#E3E3E3" : "#1F1F1F";
+    // PNG 背景跟随页面所见：预览区 .out-wrap 背景是写死的深色，
+    // 不能只看 data-theme（iPad 浅色主题时 data-theme=light 会导出白底，
+    // 与深色预览不一致）。优先读预览区/输出的 computed 颜色，
+    // 读不到（透明/解析失败）才回退 dataset 主题判定。
+    const parseRgb = (v) => {
+      const m = String(v || "").match(/rgba?\(\s*([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+%?))?\s*\)/);
+      if (!m) return null;
+      let a = m[4] === undefined ? 1 : parseFloat(m[4]);
+      if (String(m[4] || "").endsWith("%")) a /= 100;
+      if (!(a > 0)) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a };
+    };
+    const lum = (c) => (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b) / 255;
+    let seenBg = null, seenFg = null;
+    try {
+      if (outWrap) seenBg = parseRgb(getComputedStyle(outWrap).backgroundColor);
+      if (!seenBg && document.body) seenBg = parseRgb(getComputedStyle(document.body).backgroundColor);
+      if (out) seenFg = parseRgb(getComputedStyle(out).color);
+    } catch (_) {}
+    const rootEl = document.documentElement;
+    const themeAttr = rootEl.getAttribute("data-theme") || rootEl.getAttribute("data-shiguang-theme") || "";
+    const isDark = seenBg ? lum(seenBg) < 0.5
+      : themeAttr === "dark" ? true
+      : themeAttr === "light" ? false
+      : !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    const bgHex = lastMode === "led" ? "#030304"
+      : seenBg ? `rgb(${seenBg.r},${seenBg.g},${seenBg.b})`
+      : isDark ? "#111214" : "#FFFFFF";
+    const fgHex = seenFg && Math.abs(lum(seenFg) - (seenBg ? lum(seenBg) : isDark ? 0 : 1)) > 0.25
+      ? `rgb(${seenFg.r},${seenFg.g},${seenFg.b})`
+      : isDark ? "#E3E3E3" : "#1F1F1F";
 
     const c = document.createElement("canvas");
     const cx = c.getContext("2d");
