@@ -3423,3 +3423,120 @@ html[data-theme="light"] #shiguang-footer,.shiguang-footer,html[data-theme="ligh
 html[data-theme="light"] #shiguang-footer,.shiguang-footer button,html[data-theme="light"] #shiguang-footer,.shiguang-footer a:hover,html[data-theme="light"] #shiguang-footer,.shiguang-footer button:hover{color:#007aff!important}
 @media(max-width:480px){#shiguang-footer,.shiguang-footer{gap:10px!important}}
 </style>
+<style id="slider-antimistouch">
+/* Anti-mistouch sliders: vertical page scroll must not drag values.
+   touch-action:pan-y lets the browser take over vertical scrolling
+   (pointercancel -> JS restores the pre-touch value); horizontal
+   drags on the thumb still adjust. Taller touch area + bigger
+   thumbs/step buttons for fingers. */
+input[type="range"]{touch-action:pan-y!important;height:44px!important;-webkit-tap-highlight-color:transparent}
+.slider-control input[type="range"]{height:44px!important}
+input[type="range"]::-webkit-slider-thumb{width:26px!important;height:26px!important;margin-top:-10px!important}
+input[type="range"]::-moz-range-thumb{width:26px!important;height:26px!important}
+.step-btn{width:36px!important;height:36px!important;flex:0 0 36px!important;font-size:18px}
+.mini-step{width:36px;height:36px;flex:0 0 36px;border-radius:9px;border:1px solid var(--outline-variant);background:var(--surface-low);color:var(--on-surface);font-size:18px;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mini-step:active{transform:scale(.94)}
+.gap-slider-row{display:flex;align-items:center;gap:8px}
+.gap-slider-row input[type="range"]{flex:1 1 auto;min-width:0;width:auto}
+.val-pill,#letterGapVal,#lineGapVal,#ledGapVal{cursor:pointer}
+.val-pill input,.val-edit-input{width:64px;font-size:16px;padding:2px 6px;border-radius:8px;border:1px solid var(--primary,#007aff);background:var(--surface,#fff);color:inherit;text-align:center;box-sizing:border-box}
+</style>
+<script id="slider-antimistouch-js">
+(function(){
+  "use strict";
+  function fire(el){ el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); }
+  function clampStep(el,v){
+    var min=Number(el.min),max=Number(el.max),step=Number(el.step)||1;
+    v=Math.min(max,Math.max(min,v));
+    var dec=(String(el.step).split(".")[1]||"").length;
+    v=Math.round((v-min)/step)*step+min;
+    return Number(v.toFixed(Math.max(dec,0)));
+  }
+  function makeStepBtn(el,dir,label){
+    var b=document.createElement("button");
+    b.type="button"; b.className="mini-step"; b.textContent=dir<0?"−":"+";
+    b.setAttribute("aria-label",label);
+    b.addEventListener("click",function(e){
+      e.preventDefault(); e.stopPropagation();
+      var step=Number(el.step)||1;
+      el.value=String(clampStep(el,Number(el.value)+dir*step));
+      fire(el);
+    });
+    return b;
+  }
+  /* 字间距/行距: move slider out of its <label> into a row with −/+ */
+  [["letterGap","字间距"],["lineGap","行距"]].forEach(function(pair){
+    var el=document.getElementById(pair[0]); if(!el) return;
+    var label=el.closest("label");
+    var row=document.createElement("div"); row.className="gap-slider-row";
+    if(label&&label.parentNode) label.parentNode.insertBefore(row,label.nextSibling);
+    row.appendChild(makeStepBtn(el,-1,"减小"+pair[1]));
+    row.appendChild(el);
+    row.appendChild(makeStepBtn(el,1,"增大"+pair[1]));
+    el.removeAttribute("style");
+  });
+  /* LED 间距: −/+ around the inline slider */
+  var led=document.getElementById("ledGap");
+  if(led&&led.parentNode){
+    led.parentNode.insertBefore(makeStepBtn(led,-1,"减小LED间距"),led);
+    led.parentNode.insertBefore(makeStepBtn(led,1,"增大LED间距"),led.nextSibling);
+  }
+  /* Value click-to-type for every slider value display */
+  var VALMAP={fontVal:"font",widthVal:"width",heightVal:"height",thrVal:"thr",conVal:"contrast",letterGapVal:"letterGap",lineGapVal:"lineGap",ledGapVal:"ledGap"};
+  Object.keys(VALMAP).forEach(function(vid){
+    var pill=document.getElementById(vid), el=document.getElementById(VALMAP[vid]);
+    if(!pill||!el) return;
+    pill.title="点按输入数值";
+    pill.addEventListener("click",function(e){
+      e.preventDefault(); e.stopPropagation();
+      if(pill.querySelector("input")) return;
+      var orig=pill.textContent;
+      var inp=document.createElement("input");
+      inp.type="number"; inp.className="val-edit-input";
+      inp.min=el.min; inp.max=el.max; inp.step=el.step; inp.value=el.value;
+      inp.setAttribute("aria-label","输入数值");
+      pill.textContent=""; pill.appendChild(inp);
+      inp.focus(); inp.select();
+      var done=false;
+      function commit(save){
+        if(done) return; done=true;
+        var v=parseFloat(inp.value);
+        if(save&&isFinite(v)){ el.value=String(clampStep(el,v)); fire(el); }
+        else pill.textContent=orig;
+      }
+      inp.addEventListener("click",function(ev){ev.stopPropagation();});
+      inp.addEventListener("keydown",function(ev){
+        if(ev.key==="Enter"){ ev.preventDefault(); commit(true); }
+        else if(ev.key==="Escape"){ commit(false); }
+      });
+      inp.addEventListener("blur",function(){ commit(true); });
+    });
+  });
+  /* Anti-mistouch guard (touch/pen only, mouse unaffected):
+     - tap far from the thumb does not jump the value;
+     - if the browser takes the gesture over for vertical scrolling
+       (pointercancel), restore the value from before the touch. */
+  document.querySelectorAll('input[type="range"]').forEach(function(el){
+    var start=null;
+    el.addEventListener("pointerdown",function(e){
+      if(e.pointerType==="mouse") return;
+      var r=el.getBoundingClientRect();
+      var min=Number(el.min),max=Number(el.max);
+      var ratio=max>min?(Number(el.value)-min)/(max-min):0;
+      var thumbX=r.left+13+ratio*Math.max(0,r.width-26);
+      start={value:el.value,x:e.clientX,y:e.clientY,far:Math.abs(e.clientX-thumbX)>34};
+      if(start.far) e.preventDefault();
+    });
+    el.addEventListener("pointercancel",function(){
+      if(start&&el.value!==start.value){ el.value=start.value; fire(el); }
+      start=null;
+    });
+    el.addEventListener("pointerup",function(e){
+      if(start&&start.far&&Math.abs(e.clientX-start.x)<12&&Math.abs(e.clientY-start.y)<12&&el.value!==start.value){
+        el.value=start.value; fire(el);
+      }
+      start=null;
+    });
+  });
+})();
+</script>
